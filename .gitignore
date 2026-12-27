@@ -1,0 +1,12 @@
+node_modules/
+coverage/
+*.db
+*.db-*
+*.sqlite*
+*.tgz
+.env*
+*.log
+.DS_Store
+*.local
+.dsh/
+.dsh-meow/
