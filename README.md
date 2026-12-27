@@ -4,6 +4,47 @@
 
 [设计总览](design/README.md) · [第四稿](design/README.md) · [协议 0.6](design/协议.md) · [工程方案](design/工程.md) · [验收题](design/验收.md)
 
+## 第一阶段已交付
+
+[先看验收记录](docs/第一阶段验收.md) · [读一段完整用例](examples/second-reader.mjs)
+
+在 Node 24 下，从仓库根运行下列命令。内存版只使用内置模块。
+
+~~~powershell
+node examples/second-reader.mjs
+node --test test/*.test.mjs
+~~~
+
+### 从一次尚未说清的经历开始
+
+~~~js
+import {openCore, snapshot, version} from 'inquiry-core'
+
+const api = await openCore({space:'local', owner:'learner'})
+try {
+  const ticket = await api.issue({
+    actor:'learner', role:'owner', via:'demo', writer:'demo',
+    allowed:['say','read']
+  })
+  const port = await api.connect(ticket)
+  const result = await port({
+    v:version, op:'say', key:'message.1',
+    args:{kind:'experience', text:'这一段听起来有点怪。', links:[]}
+  })
+  if (!result.ok) throw Error(result.error)
+  const history = await snapshot(port)
+  console.log(history.items[0].args.text)
+} finally {
+  await api.close()
+}
+~~~
+
+管理端负责授予可信身份，签发票据时明确允许的操作。端口可记录原件、说法、判断和更正，读取精确位置的末笔表态或分页历史。每次新操作分配新 key，重试保留原命令。相同内容不构成重试证明。完整约束见[协议](design/协议.md)。
+
+- 根入口和 inquiry-core/core 导出 openCore、version、snapshot、explanationsFor。后者按所问返回整组原解释，包含历史及待核项。用编号对照同一快照的 statements。
+- inquiry-core/compat 导出 graphV1。传入受信任的图 v1 查询函数，得到 graph 和 inspect，不打开现有数据库。旧图与 Atlas 验收见[集成测试](integration/legacy.test.mjs)。
+- 内存实例关闭后记录不保留。请勿用来存放唯一一份学习记录。当前未发布 npm 包，未提供 SQLite 写端、网络服务或跨库同步。
+
 ## 仓库划分
 
 | 项目 | 归属和边界 |
