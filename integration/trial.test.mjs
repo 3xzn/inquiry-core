@@ -182,3 +182,16 @@ test('只删没有后续引用的本人说法，同源回执一起删除，旧�
   }finally{await next.close()}
   assert.equal((await f.recover()).mode,'review-only')
 })
+
+test('在线备份包含尚未检查点写回的 WAL 提交，演练不改原库版本',async t=>{
+  const f=await fixture(t)
+  const writer=new DatabaseSync(f.source)
+  try{
+    writer.exec("PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;UPDATE message_feedback SET verdict='rejected' WHERE message_id='reply'")
+    const fresh=await prepareTrial({source:f.source,directory:f.root,...identity})
+    const report=fresh.upgrade()
+    assert.equal(report.mapped.find(m=>m.kind==='message').status,'rejected')
+    assert.equal(writer.prepare('PRAGMA user_version').get().user_version,6)
+    assert.equal(writer.prepare("SELECT count(*) n FROM sqlite_schema WHERE name GLOB 'ic_*'").get().n,0)
+  }finally{writer.close()}
+})

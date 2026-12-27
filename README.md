@@ -10,7 +10,25 @@
 
 [设计总览](design/README.md) · [第四稿](design/README.md) · [协议 0.6](design/协议.md) · [工程方案](design/工程.md) · [验收题](design/验收.md)
 
-## 第一阶段已交付
+## 当前进度
+
+**第三阶段已完成副本演练。** [第二、三阶段验收与复跑](docs/第二三阶段验收.md) · [旧图对照](integration/legacy.test.mjs) · [多进程验收](test/process.test.mjs)
+
+同一台机器上，多个可信调用方可以同时连接一份本地 SQLite 学习库。为每个进程创建独立连接，使用相同的 space 与 owner。每个独立分配操作编号的入口持有自己的 writer。
+
+~~~js
+import { openCore } from 'inquiry-core'
+import { openStore } from 'inquiry-core/core/sqlite'
+
+// path 是调用方选定的本机绝对路径。第一次用 create，后续用 existing。
+export function connectStudy(path, mode) {
+  return openCore({space:'local', owner:'learner', store:openStore({path,mode})})
+}
+~~~
+
+create 拒绝覆盖。existing 拒绝缺失文件及非独立内核库。保存、回放和更正与下文使用相同端口。关闭连接保留学习史和授权，撤权请显式调用 revoke。请勿把管理端或数据库文件交给网页、模型或不受信任的插件。未发布 npm 包，未切换个人库。
+
+## 快速开始
 
 [先看验收记录](docs/第一阶段验收.md) · [读一段完整用例](examples/second-reader.mjs)
 
@@ -49,7 +67,7 @@ try {
 
 - 根入口和 inquiry-core/core 导出 openCore、version、snapshot、explanationsFor。后者按所问返回整组原解释，包含历史及待核项。用编号对照同一快照的 statements。
 - inquiry-core/compat 导出 graphV1。传入受信任的图 v1 查询函数，得到 graph 和 inspect，不打开现有数据库。旧图与 Atlas 验收见[集成测试](integration/legacy.test.mjs)。
-- 内存实例关闭后记录不保留。请勿用来存放唯一一份学习记录。当前未发布 npm 包，未提供 SQLite 写端、网络服务或跨库同步。
+- 内存实例关闭后记录不保留。请勿用来存放唯一一份学习记录。当前不提供网络服务或跨库同步。
 
 ## 仓库划分
 
