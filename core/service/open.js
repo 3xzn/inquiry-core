@@ -1,0 +1,51 @@
+import {randomUUID} from 'node:crypto'
+import {Fault, requireThat as check, isKey, text, version, rights, tuple, validate, writes} from '../domain/schema.js'
+import {decide,query} from '../domain/commands.js'
+import {memoryStore} from './memory.js'
+
+function grantFor(space,owner,input) {
+  const {actor,role,via,writer,binding='main',originAuthority,allowed=[]} = input
+  check(input.space === undefined || input.space === space,'DENIED')
+  check([actor,via,writer].every(isKey) && text(binding,256) && Array.isArray(allowed))
+  check(rights.has(role) && (role !== 'owner' || actor === owner),'DENIED')
+  check(Array.from(allowed).every(op=>rights.get(role).includes(op)),'DENIED')
+  if (originAuthority !== undefined) check(isKey(originAuthority) && role === 'owner','DENIED')
+  const group=tuple(space,actor,role,via,writer,binding)
+  return {space,actor,role,via,writer,binding,originAuthority,allowed:[...allowed],group,ticket:randomUUID()}
+}
+
+export function openCore({space,owner,store=memoryStore(),clock=Date.now,newId=randomUUID}) {
+  check(isKey(space) && isKey(owner))
+  const metadata=()=>({at:clock(),id:newId()})
+  function active(tx,ticket) {
+    const g=tx.get('tickets',ticket)
+    check(g && g.space === space,'RESET')
+    return g
+  }
+  async function issue(input) {
+    const grant=grantFor(space,owner,input)
+    return store.writeTx(tx=>({grant,remove:tx.get('bindings',grant.group),result:grant.ticket}))
+  }
+  async function connect(ticket) {
+    await store.readTx(tx=>{active(tx,ticket);return {result:true}})
+    return async input=>{
+      try {
+        // Never inspect a potentially user-defined getter before checking the ticket.
+        const op=input && Object.getOwnPropertyDescriptor(input,'op')?.value
+        const write=writes.includes(op)
+        const operation=tx=>{
+          const g=active(tx,ticket)
+          const request=validate(input,g)
+          check(request.cmd.op===op)
+          return write ? decide(tx,g,request,metadata) : {result:query(tx,g,request.cmd)}
+        }
+        const result=await (write ? store.writeTx(operation) : store.readTx(operation))
+        return {v:version,ok:true,result}
+      } catch (error) {
+        return {v:version,ok:false,error:error instanceof Fault ? error.code : 'STORAGE'}
+      }
+    }
+  }
+  return {issue,connect,revoke:async ticket=>store.writeTx(()=>({remove:ticket,result:true})),
+    close:async()=>store.close()}
+}
