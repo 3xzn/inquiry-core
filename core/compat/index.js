@@ -8,6 +8,14 @@ const nodes = new Set(['id','kind','at','sessionId','object','status','label','d
   'recordedDomains','inferredDomains','primaryDomain','domains'])
 const edges = new Set(['from','to','kind','note','ref'])
 
+const details = {
+  line: 'question_id answer_event_id connection result open note source legacy span_start span_end',
+  ground: 'kind content source note',
+  set: 'name note updated_at',
+  material: 'title usage reliability caveats',
+  event: 'question quote quote_start quote_end intent object_type source_kind form situation response grounds connection result open message_id'
+}
+
 function copy(record,known) {
   check(record && typeof record==='object' && !Array.isArray(record))
   // SQLite's null-prototype records must survive comparison to the original query.
@@ -39,7 +47,10 @@ function pageOf(page,params) {
       }
     }
     if (params.detail!=='full') delete record.data
-    else if (record.data!=null) record.data=copy(record.data)
+    else if (record.data!=null) {
+      const keys=Object.hasOwn(details,node.kind) ? details[node.kind] : details.event
+      record.data=copy(record.data,new Set(keys.split(' ')))
+    }
     return record
   })
   out.edges=page.edges.map(edge=>{

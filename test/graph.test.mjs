@@ -33,3 +33,8 @@ test('未知版本、停滞游标、重复编号和不相关的边直接拒绝',
     assert.throws(()=>graphV1(()=>({...page,...patch})).graph(),/INVALID_GRAPH_V1/)
   }
 })
+
+test('详情也只传递 v1 约定的字段，保留空值、不增补缺列',()=>{
+  const reader=graphV1(()=>({...page,nodes:[{...page.nodes[0],data:{connection:null,profile:'private'}}]}))
+  assert.deepEqual(reader.graph({detail:'full'}).nodes[0].data,{connection:null})
+})

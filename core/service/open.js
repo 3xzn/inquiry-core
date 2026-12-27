@@ -30,7 +30,7 @@ export function openCore({space,owner,store=memoryStore(),clock=Date.now,newId=r
     await store.readTx(tx=>{active(tx,ticket);return {result:true}})
     return async input=>{
       try {
-        // Never inspect a potentially user-defined getter before checking the ticket.
+        // Read only a data descriptor to route the transaction. Validation follows authorization.
         const op=input && Object.getOwnPropertyDescriptor(input,'op')?.value
         const write=writes.includes(op)
         const operation=tx=>{

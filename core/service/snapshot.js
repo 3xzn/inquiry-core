@@ -18,6 +18,7 @@ function verify(e,seen,last,through) {
 
 export async function snapshot(port,{through=null,limit=100}={}) {
   validateArgs('read',{after:0,through,limit})
+  const currentCut=through===null
   const items=[], seen=new Set()
   let after=0
   for (;;) {
@@ -36,7 +37,12 @@ export async function snapshot(port,{through=null,limit=100}={}) {
       items.push(e)
       last=e.seq
     }
-    if (page.next===null) break
+    if (page.next===null) {
+      // A newly chosen upper bound is the last commit. Explicit historical
+      // bounds may land in a gap between sequence numbers.
+      valid(!currentCut || last===through)
+      break
+    }
     valid(page.next===last && last>after && last<through)
     after=last
   }

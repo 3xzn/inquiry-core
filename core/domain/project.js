@@ -31,7 +31,8 @@ function describe(event,ids,applications) {
     if (ids('by').length && !occasions.length) issues.push('NO_OCCASION')
     for (const ref of ids('by')) {
       const match=occasions.length && sameSet(occasions,applications.get(ref) ?? [])
-      ;(match ? matchedBy : unmatchedBy).push(ref)
+      if (match) matchedBy.push(ref)
+      else unmatchedBy.push(ref)
     }
     if (unmatchedBy.length) issues.push('MISMATCH')
   }
