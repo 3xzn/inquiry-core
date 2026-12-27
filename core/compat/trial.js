@@ -86,14 +86,15 @@ export async function prepareTrial({source,directory,owner,space}){
       return report
     })
   }
-  function openStore(){
+  function openStore({projection}={}){
     const db=new DatabaseSync(path,{readOnly:true})
     try{checkTrial(db)}finally{db.close()}
-    return connectStorage({path,mode:'existing'},{
+    return connectStorage({path,mode:'existing',projection},{
       write:legacyBridge.write,
+      canClear:legacyBridge.canClear,
       erased:db=>db.exec('UPDATE ic_trial SET erased=1'),
-      clear(db){
-        legacyBridge.clear(db)
+      clear(db,projected){
+        legacyBridge.clear(db,projected)
         db.exec('UPDATE ic_trial SET erased=1')
       }
     })

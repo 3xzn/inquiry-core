@@ -12,10 +12,20 @@ const lineSQL=`SELECT u.id, u.status, a.session_id sid,a.message_id mid,a.kind,
   FROM understandings u LEFT JOIN events a ON a.id=u.answer_event_id`
 const messageSQL='SELECT message_id id, session_id sid, verdict status, at, note FROM message_feedback'
 
+// An answer is addressable even before the first verdict. The expected
+// feedback row is absent, not an invented neutral vote.
+const allMessages=messageSQL+` UNION ALL
+  SELECT DISTINCT message_id,session_id,NULL,NULL,NULL FROM events a
+  WHERE kind='answer' AND trim(message_id)<>''
+    AND NOT EXISTS(SELECT 1 FROM message_feedback f WHERE f.message_id=a.message_id)`
+
 function eligible(db,kind,r){
   if(!r.sid?.trim() || !r.id?.trim()) return false
-  if(kind==='line') return r.mid?.trim() && r.kind==='answer' && r.status!=='superseded'
-  return !!db.prepare("SELECT 1 FROM events WHERE kind='answer' AND message_id=? AND session_id=?").get(r.id,r.sid)
+  if(kind==='line') return r.mid?.trim() && r.kind==='answer' && r.status!=='superseded' &&
+    !!db.prepare(`SELECT 1 FROM understandings u JOIN events q ON q.id=u.question_id
+      WHERE u.id=? AND q.kind='question' AND q.source_kind='he_asked'`).get(r.id)
+  const sessions=db.prepare("SELECT DISTINCT session_id FROM events WHERE kind='answer' AND message_id=?").all(r.id)
+  return sessions.length===1 && sessions[0].session_id===r.sid
 }
 
 export function mapLegacy(db){
@@ -23,15 +33,16 @@ export function mapLegacy(db){
     baseline TEXT NOT NULL,expected TEXT NOT NULL,target TEXT UNIQUE REFERENCES ic_log(id),
     UNIQUE(kind,original)) STRICT`)
   const mapped=[],unresolved=[]
-  for(const [kind,sql] of [['message',messageSQL],['line',lineSQL]]){
+  for(const [kind,sql] of [['message',allMessages],['line',lineSQL]]){
     for(const row of db.prepare(sql+' ORDER BY 1').all()){
       const info={kind,id:row.id,session:row.sid,status:row.status,at:row.at}
+      if(kind==='line')info.initial=row.initial??row.status
       if(!eligible(db,kind,row)){
-        unresolved.push({...info,reason:'未绑定原消息或已被取代'})
+        unresolved.push({...info,reason:'消息绑定缺失或有歧义、非本人发问或已被取代'})
         continue
       }
       const token=randomUUID(),body=JSON.stringify(row)
-      db.prepare('INSERT INTO ic_legacy VALUES(?,?,?,?,?,NULL)').run(token,kind,row.id,body,body)
+      db.prepare('INSERT INTO ic_legacy VALUES(?,?,?,?,?,NULL)').run(token,kind,row.id,body,kind==='message' && row.status===null?'null':body)
       mapped.push({...info,reference:{resource:kind,revision:token,part:row.id,label:kind}})
     }
   }
@@ -79,12 +90,22 @@ function write(db,event){
   }
   db.prepare('UPDATE ic_legacy SET expected=? WHERE token=?').run(JSON.stringify(current(db,m)),m.token)
 }
-function clear(db){
+function clear(db,projected){
   // Fail closed if a future plugin has persisted its own copies.
   const allowed=new Set([...tables,'ic_legacy','ic_space','ic_trial','ic_access','ic_link','ic_index','ic_receipt','ic_log'])
+  if(projected)allowed.add("ic_local")
   const names=db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").all()
   check(names.every(r=>allowed.has(r.name)),'REVIEW')
   db.exec('DELETE FROM ic_legacy')
   for(const name of tables)db.exec('DELETE FROM '+name)
 }
-export const legacyBridge={write,clear}
+// A verified import can carry a previous value without a prior Core operation.
+function canClear(db,a){
+  if(a.aspect!==null)return false
+  const m=db.prepare('SELECT * FROM ic_legacy WHERE target=?').get(a.target)
+  if(!m || m.expected!==m.baseline)return false
+  const old=JSON.parse(m.baseline)
+  return m.kind==='line' ? a.axis==='understand' && ['confirmed','rejected'].includes(old.status)
+    : a.axis==='endorse' && ['accepted','rejected'].includes(old.status)
+}
+export const legacyBridge={write,clear,canClear}

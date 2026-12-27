@@ -13,11 +13,16 @@ function refs(e) {
   return [a.target,a.aspect,a.original,a.replacement,a.prev].filter(Boolean)
 }
 
-export function connectStorage({path,mode,timeout=2000},bridge) {
+export function connectStorage({path,mode,timeout=2000,projection},bridge) {
+  if(projection) check(typeof projection.id==='string' && projection.id.length>0 &&
+    typeof projection.apply==='function' && projection.apply.constructor.name==='Function')
   check(isAbsolute(path) && ['create','existing'].includes(mode))
   check(Number.isInteger(timeout) && timeout>=0 && timeout<=60000)
   if (mode==='create') closeSync(openSync(path,'wx'))
   const db=new DatabaseSync(realpathSync(path))
+  // Older builds do not know about ic_local. Fail their writes at the database
+  // boundary too, even if they already had an open connection before registration.
+  if(projection)db.function('ic_projection_id',()=>projection.id)
   let bound,closed=false
   const cache=new Map()
   function stmt(sql) {
@@ -40,7 +45,22 @@ export function connectStorage({path,mode,timeout=2000},bridge) {
       db.exec(write?'BEGIN IMMEDIATE':'BEGIN')
       const meta=identity()
       if (!initial) check(bound && meta.epoch===bound.epoch && meta.space===bound.space && meta.owner===bound.owner,'RESET')
+      const registered=get("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ic_local'")
+      if(registered) check(projection && get("SELECT value FROM ic_local WHERE k=''")?.value===projection.id,'VERSION')
+      else if(projection){
+        check(initial && (meta.space===null || bridge && !get('SELECT 1 FROM ic_log LIMIT 1')),'VERSION')
+        db.exec('CREATE TABLE ic_local(k TEXT PRIMARY KEY,value TEXT NOT NULL) STRICT')
+        run('INSERT INTO ic_local VALUES(?,?)','',projection.id)
+        for(const table of ['ic_log','ic_access','ic_space']){
+          for(const op of ['INSERT','UPDATE','DELETE']){
+            db.exec(`CREATE TRIGGER guard_${table}_${op} BEFORE ${op} ON ${table}
+              WHEN ic_projection_id() IS NOT (SELECT value FROM ic_local WHERE k='')
+              BEGIN SELECT RAISE(ABORT,'projection mismatch'); END`)
+          }
+        }
+      }
       const result=fn(meta)
+      check(!result?.then)
       db.exec('COMMIT')
       return result
     } catch(error) {
@@ -60,6 +80,7 @@ export function connectStorage({path,mode,timeout=2000},bridge) {
   } catch(e) {db.close(); throw e}
   const parse=r=>r && JSON.parse(r.body)
   const tx={
+    canClear:a=>bridge?.canClear(db,a)===true,
     get last(){return get('SELECT coalesce(max(seq),0) AS n FROM ic_log').n},
     page(after,through,count) {
       return stmt('SELECT body FROM ic_log WHERE seq>? AND seq<=? ORDER BY seq LIMIT ?').all(after,through,count).map(parse)
@@ -81,13 +102,32 @@ export function connectStorage({path,mode,timeout=2000},bridge) {
     if(pair) run('INSERT OR REPLACE INTO ic_index VALUES(?,?,?)',...pair,e.id)
     refs(e).forEach((ref,i)=>run('INSERT INTO ic_link VALUES(?,?,?)',e.id,i,ref))
   }
-  function apply({grant,remove,append,receipt,result}) {
+  // Only trusted installation code can register a synchronous derived index.
+  // Expire the capability on return, including when a callback throws.
+  function local(fn){
+    let active=true
+    const verify=k=>check(active && typeof k==='string' && k.length>0,'DENIED')
+    const kv={
+      get(k){verify(k);return parse(get('SELECT value AS body FROM ic_local WHERE k=?',k))},
+      set(k,v){verify(k);run('INSERT OR REPLACE INTO ic_local VALUES(?,?)',k,JSON.stringify(v))},
+      delete(k){verify(k);run('DELETE FROM ic_local WHERE k=?',k)},
+      entries(prefix){
+        verify(prefix)
+        return stmt('SELECT k,value FROM ic_local WHERE instr(k,?)=1').all(prefix).map(r=>[r.k,JSON.parse(r.value)])
+      }
+    }
+    try{return structuredClone(fn(kv))}finally{active=false}
+  }
+  function apply({grant,remove,append,receipt,result,ticket}) {
     if(remove) run('DELETE FROM ic_access WHERE ticket=?',remove)
     if(grant) run('INSERT INTO ic_access VALUES(?,?,?)',grant.ticket,grant.group,JSON.stringify(grant))
     if(append){
       run('INSERT INTO ic_log VALUES(?,?,?,?,?)',append.seq,append.id,bound.space,version,JSON.stringify(append))
       index(append)
       bridge?.write(db,append)
+    }
+    if(projection && (append || remove || grant)) {
+      local(kv=>projection.apply(kv,structuredClone({append,ticket,remove,issued:grant?.ticket})))
     }
     if(receipt) run('INSERT INTO ic_receipt VALUES(?,?,?)',receipt[0],receipt[1].body,result.id)
     return result
@@ -101,6 +141,14 @@ export function connectStorage({path,mode,timeout=2000},bridge) {
         return {space,owner,epoch:meta.epoch}
       },true)
     },
+    local:(ticket,through,fn)=>transaction(true,()=>{
+      check(projection,'DENIED')
+      const g=tx.get('tickets',ticket)
+      check(g,'RESET')
+      check(g.allowed.includes('read'),'DENIED')
+      check(through===null || tx.last===through,'STALE')
+      return local(kv=>fn(kv,tx.last))
+    }),
     readTx:fn=>transaction(false,()=>fn(tx).result),
     writeTx:fn=>transaction(true,()=>apply(fn(tx))),
     rebuild:()=>transaction(true,()=>{
@@ -113,6 +161,7 @@ export function connectStorage({path,mode,timeout=2000},bridge) {
       const e=tx.get('events',id)
       check(e,'NOT_FOUND')
       check(e.op==='say' && !get('SELECT 1 FROM ic_link WHERE ref=?',id),'REVIEW')
+      if(projection) run("DELETE FROM ic_local WHERE k<>''")
       bridge?.erased(db)
       run('DELETE FROM ic_receipt WHERE id=?',id)
       run('DELETE FROM ic_link WHERE id=?',id)
@@ -122,7 +171,8 @@ export function connectStorage({path,mode,timeout=2000},bridge) {
       run('UPDATE ic_space SET epoch=?',randomUUID())
     }),
     reset:()=>transaction(true,meta=>{
-      if (meta.layout===7) bridge.clear(db)
+      if(projection) run("DELETE FROM ic_local WHERE k<>''")
+      if (meta.layout===7) bridge.clear(db,!!projection)
       db.exec('DELETE FROM ic_access;DELETE FROM ic_receipt;DELETE FROM ic_index;DELETE FROM ic_link;DELETE FROM ic_log')
       run('UPDATE ic_space SET epoch=?',randomUUID())
     }),

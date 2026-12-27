@@ -47,7 +47,7 @@ export function decide(tx,g,{cmd,body},metadata) {
     pointed(tx,a)
     const old = tx.get(index,id)
     check((old?.id ?? null) === a.prev,'STALE')
-    if (a.value === 'clear') check(old && old.args.value !== 'clear')
+    if (a.value === 'clear') check(old ? old.args.value !== 'clear' : tx.canClear?.(a))
     else check(!tx.get('edits',a.target) && !tx.get('edits',a.aspect),'REVIEW')
   } else if (op === 'amend') {
     const own = e => e.op === 'say' && e.actor === actor && e.role === role

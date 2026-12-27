@@ -195,3 +195,45 @@ test('在线备份包含尚未检查点写回的 WAL 提交，演练不改原库
     assert.equal(writer.prepare("SELECT count(*) n FROM sqlite_schema WHERE name GLOB 'ic_*'").get().n,0)
   }finally{writer.close()}
 })
+
+test('第一次就撤回迁入的判断，不伪造一次历史点击，不跨方面',async t=>{
+  const f=await fixture(t,'open')
+  const {api,judge,person,targets}=await mounted(t,f)
+  try{
+    assert.equal((await judge('line','endorse','clear','other')).error,'INVALID')
+    assert.equal((await judge('message','endorse','clear','part',null,targets.line)).error,'INVALID')
+    ok(await judge('message','endorse','clear','m'))
+    ok(await judge('line','understand','clear','l'))
+    const history=await snapshot(person)
+    assert.deepEqual(history.items.filter(e=>e.op==='judge').map(e=>e.args.value),['clear','clear'])
+    sql(f.path,db=>{
+      assert.equal(db.prepare('SELECT status FROM understandings').get().status,'open')
+      assert.equal(db.prepare("SELECT count(*) n FROM message_feedback WHERE message_id='reply'").get().n,0)
+    })
+    assert.equal((await judge('message','endorse','clear','again')).error,'STALE')
+  }finally{await api.close()}
+})
+
+test('重构出来的提问保留在旧图，不进入本人发问的兼容写回路径',async t=>{
+  const f=await fixture(t)
+  sql(f.path,db=>db.prepare("UPDATE events SET source_kind='reconstructed' WHERE id=?").run(f.question))
+  const report=f.upgrade()
+  assert.ok(report.unresolved.some(row=>row.id===f.line))
+  assert.ok(!report.mapped.some(row=>row.id===f.line))
+  assert.ok(view(f.path).graph.nodes.some(row=>row.id===f.line))
+})
+
+test('尚未评价的回答也可独立指向，没有基线就不能首次撤回',async t=>{
+  const f=await fixture(t)
+  sql(f.path,db=>db.exec("DELETE FROM message_feedback WHERE message_id='reply'"))
+  const {api,judge,person,targets}=await mounted(t,f)
+  try{
+    assert.ok(targets.message)
+    assert.equal((await judge('message','endorse','clear','empty')).error,'INVALID')
+    assert.deepEqual((await snapshot(person)).heads,[])
+    const first=ok(await judge('message','endorse','yes','first'))
+    assert.equal(sql(f.path,db=>db.prepare("SELECT verdict FROM message_feedback WHERE message_id='reply'").get().verdict),'accepted')
+    ok(await judge('message','endorse','clear','undo',first.id))
+    assert.equal(sql(f.path,db=>db.prepare("SELECT verdict FROM message_feedback WHERE message_id='reply'").get()),undefined)
+  }finally{await api.close()}
+})

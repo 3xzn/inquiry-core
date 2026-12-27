@@ -38,7 +38,7 @@ export function openCore({space,owner,store=memoryStore(),clock=Date.now,newId=r
           const g=active(tx,ticket)
           const request=validate(input,g)
           check(request.cmd.op===op)
-          return write ? decide(tx,g,request,metadata) : {result:query(tx,g,request.cmd)}
+          return write ? {...decide(tx,g,request,metadata),ticket} : {result:query(tx,g,request.cmd)}
         }
         const result=await (write ? store.writeTx(operation) : store.readTx(operation))
         return {v:version,ok:true,result}

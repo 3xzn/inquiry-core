@@ -12,7 +12,7 @@
 
 ## 当前进度
 
-**第三阶段已完成副本演练。** [第二、三阶段验收与复跑](docs/第二三阶段验收.md) · [旧图对照](integration/legacy.test.mjs) · [多进程验收](test/process.test.mjs)
+**第四阶段已完成隔离接线验证，真实宿主授权和正式切库尚未开放。** [第四阶段验证与边界](docs/第四阶段验收.md) · [第二、三阶段验收与复跑](docs/第二三阶段验收.md) · [旧图对照](integration/legacy.test.mjs) · [多进程验收](test/process.test.mjs)
 
 同一台机器上，多个可信调用方可以同时连接一份本地 SQLite 学习库。为每个进程创建独立连接，使用相同的 space 与 owner。每个独立分配操作编号的入口持有自己的 writer。
 
