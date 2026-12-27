@@ -1,0 +1,122 @@
+// Offline rehearsal only. The source is opened read-only, and is never upgraded.
+import {DatabaseSync,backup} from 'node:sqlite'
+import {openSync,closeSync,mkdtempSync} from 'node:fs'
+import {join,isAbsolute} from 'node:path'
+import {randomUUID} from 'node:crypto'
+import {requireThat as check,isKey} from '../domain/schema.js'
+import {install} from '../sqlite/layout.js'
+import {connectStorage} from '../sqlite/store.js'
+import {graphV1} from './index.js'
+import {legacyBridge,mapLegacy,tables} from './legacy.js'
+
+function verify(db){
+  check(db.prepare('PRAGMA integrity_check').get().integrity_check==='ok','STORAGE')
+  check(!db.prepare('PRAGMA foreign_key_check').get(),'STORAGE')
+}
+function layout(db){
+  const n=db.prepare('PRAGMA user_version').get().user_version
+  check(n===6 || n===7,'VERSION')
+  const names=db.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all().map(r=>r.name)
+  check(tables.every(name=>names.includes(name)),'VERSION')
+  if(n===7){
+    check(['ic_space','ic_log','ic_index','ic_link','ic_legacy','ic_access','ic_receipt','ic_trial']
+      .every(name=>names.includes(name)),'VERSION')
+    check(db.prepare("SELECT 1 FROM ic_space WHERE layout=7 AND protocol='0.6'").get(),'VERSION')
+  }else check(!names.some(name=>name.startsWith('ic_')),'VERSION')
+  return n
+}
+
+export function openGraph(path,readGraph){
+  check(isAbsolute(path) && typeof readGraph==='function')
+  const db=new DatabaseSync(path,{readOnly:true})
+  try{
+    db.exec('PRAGMA query_only=ON; BEGIN')
+    const schema=layout(db)
+    return {schema,...graphV1(params=>readGraph(db,params)),close:()=>db.close()}
+  }catch(error){db.close();throw error}
+}
+
+async function copy(source,target){
+  const db=new DatabaseSync(source,{readOnly:true})
+  try{
+    verify(db)
+    layout(db)
+    closeSync(openSync(target,'wx'))
+    await backup(db,target)
+  }finally{db.close()}
+  const out=new DatabaseSync(target,{readOnly:true})
+  try{verify(out);return layout(out)}finally{out.close()}
+}
+
+function exclusive(path,fn){
+  const db=new DatabaseSync(path)
+  try{
+    db.exec('PRAGMA foreign_keys=ON;BEGIN EXCLUSIVE')
+    const result=fn(db)
+    verify(db)
+    db.exec('COMMIT')
+    return result
+  }catch(error){
+    if(db.isTransaction)db.exec('ROLLBACK')
+    throw error
+  }finally{db.close()}
+}
+
+export async function prepareTrial({source,directory,owner,space}){
+  check(isAbsolute(source)&&isAbsolute(directory)&&isKey(owner)&&isKey(space))
+  const root=mkdtempSync(join(directory,'ic-trial-'))
+  const base=join(root,'backup.db'),path=join(root,'learn.db')
+  check(await copy(source,base)===6,'VERSION')
+  check(await copy(base,path)===6,'VERSION')
+  const run=randomUUID()
+  function checkTrial(db){
+    check(layout(db)===7 && db.prepare('SELECT 1 FROM ic_trial WHERE run=?').get(run),'VERSION')
+  }
+  function upgrade({verifyMapping}={}){
+    return exclusive(path,db=>{
+      check(layout(db)===6,'VERSION')
+      install(db,7,space,owner)
+      db.exec('CREATE TABLE ic_trial(run TEXT PRIMARY KEY,erased INTEGER NOT NULL DEFAULT 0) STRICT')
+      db.prepare('INSERT INTO ic_trial(run) VALUES(?)').run(run)
+      const report=mapLegacy(db)
+      if(verifyMapping)check(verifyMapping(structuredClone(report))===true,'REVIEW')
+      verify(db)
+      db.exec('PRAGMA user_version=7')
+      checkTrial(db)
+      return report
+    })
+  }
+  function openStore(){
+    const db=new DatabaseSync(path,{readOnly:true})
+    try{checkTrial(db)}finally{db.close()}
+    return connectStorage({path,mode:'existing'},{
+      write:legacyBridge.write,
+      erased:db=>db.exec('UPDATE ic_trial SET erased=1'),
+      clear(db){
+        legacyBridge.clear(db)
+        db.exec('UPDATE ic_trial SET erased=1')
+      }
+    })
+  }
+  // No in-place downgrade. A new recovery directory also keeps interrupted
+  // attempts from replacing a working copy. All trial writers must be stopped.
+  async function recover(){
+    const dir=mkdtempSync(join(root,'recovery-'))
+    const preserved=join(dir,'preserved.db')
+    const n=await copy(path,preserved)
+    if(n===7){
+      const db=new DatabaseSync(preserved,{readOnly:true})
+      try{
+        checkTrial(db)
+        const changed=db.prepare('SELECT count(*) n FROM ic_log').get().n
+        if(changed || db.prepare('SELECT erased FROM ic_trial').get().erased){
+          return {mode:'review-only',preserved,changed}
+        }
+      }finally{db.close()}
+    }
+    const restored=join(dir,'learn.db')
+    check(await copy(base,restored)===6,'VERSION')
+    return {mode:'restored-copy',preserved,restored}
+  }
+  return {root,path,base,upgrade,openStore,recover}
+}

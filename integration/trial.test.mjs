@@ -1,0 +1,184 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {join,isAbsolute} from 'node:path'
+import {tmpdir} from 'node:os'
+import {pathToFileURL} from 'node:url'
+import {DatabaseSync} from 'node:sqlite'
+import {openCore,snapshot} from 'inquiry-core'
+import {openGraph,prepareTrial} from 'inquiry-core/compat/trial'
+import {command,ok} from '../test/scene.mjs'
+
+const dir=process.env.INQUIRY_PLUGIN_DIR
+assert.ok(dir && isAbsolute(dir))
+const load=file=>import(pathToFileURL(join(dir,file)))
+const {openMemory}=await load('memory.js')
+const {readGraph,openLibrary}=await load('library.js')
+const {collect}=await load('examples/atlas/export.mjs')
+const identity={space:'trial',owner:'me'}
+function sql(path,fn){
+  const db=new DatabaseSync(path)
+  try{return fn(db)}finally{db.close()}
+}
+async function fixture(t,initial){
+  const directory=mkdtempSync(join(tmpdir(),'ic-copy-'))
+  t.after(()=>rmSync(directory,{recursive:true,force:true,maxRetries:4}))
+  const m=openMemory({homeDir:directory}),source=m.dbPath
+  let line,question
+  try{
+    m.saveSession('s',{topic:'试验'})
+    const q=m.recordEvent({kind:'question',sessionId:'s',question:'怎么想到？',quote:'怎么想到？',sourceKind:'he_asked'})
+    question=q.id
+    const a=m.recordEvent({kind:'answer',sessionId:'s',answerTo:q.id,result:'倒推'})
+    const g=m.recordGround({content:'目标形式',source:'demo/b001-01'})
+    line=m.recordLine({questionId:q.id,answerEventId:a.id,connection:'从目标倒推',result:'配方',grounds:[g]}).id
+    m.bindAnswerEventsToMessage('s','reply',0,[{id:'prompt',text:'怎么想到？'}])
+    if(initial)sql(m.dbPath,db=>db.prepare('UPDATE understandings SET status=? WHERE id=?').run(initial,line))
+    m.setLineStatusForMessage('s','reply',line,'confirmed')
+    m.setMessageFeedback('s','reply','accepted')
+    m.setMessageFeedback('s','unbound','rejected')
+  }finally{m.close()}
+  const before=readFileSync(source)
+  const trial=await prepareTrial({source,directory,...identity})
+  return {...trial,question,source,line,verifySource:()=>assert.deepEqual(readFileSync(source),before)}
+}
+function view(path){
+  const r=openGraph(path,readGraph)
+  try{return {graph:r.graph({detail:'full'}),atlas:collect(r.graph,{})}}finally{r.close()}
+}
+
+test('迁移中止整笔回滚，重试保留图和 Atlas，恢复到独立 v6 副本，未知版本拒绝',async t=>{
+  const f=await fixture(t)
+  const before=view(f.source)
+  assert.throws(()=>f.upgrade({verifyMapping:()=>false}),{code:'REVIEW'})
+  assert.deepEqual(view(f.path),before)
+  const report=f.upgrade()
+  assert.deepEqual(report.unresolved.map(x=>x.id),['unbound'])
+  assert.equal(report.mapped.length,2)
+  assert.deepEqual(view(f.path),before)
+  assert.throws(()=>openMemory({homeDir:f.root}))
+  assert.throws(()=>openMemory({homeDir:f.root,feedbackOnly:true}))
+  assert.throws(()=>openLibrary(f.path))
+  const recovered=await f.recover()
+  assert.equal(recovered.mode,'restored-copy')
+  assert.deepEqual(view(recovered.restored),before)
+  sql(f.path,db=>db.exec('PRAGMA user_version=8'))
+  assert.throws(()=>openGraph(f.path,readGraph),{code:'VERSION'})
+  f.verifySource()
+})
+
+test('真实第二读者通过双读入口回查 v6 与 v7，保持问题、理解线与根据',async t=>{
+  const f=await fixture(t)
+  const {trace}=await import(pathToFileURL(process.env.READER_INQUIRY))
+  const read=()=>{
+    const r=openGraph(f.path,readGraph)
+    try{return trace(r,{question:f.question},ref=>({ref}))}finally{r.close()}
+  }
+  const before=read()
+  assert.equal(before.length,1)
+  f.upgrade()
+  assert.deepEqual(read(),before)
+})
+
+async function mounted(t,f){
+  const report=f.upgrade()
+  const store=f.openStore()
+  const api=openCore({...identity,store})
+  const person=await api.connect(await api.issue({actor:'me',role:'owner',via:'host',writer:'a',allowed:['read','judge']}))
+  const provider=await api.connect(await api.issue({actor:'legacy.v6',role:'provider',via:'migration',writer:'b',allowed:['pin']}))
+  assert.equal((await snapshot(person)).through,0)
+  const targets={}
+  for(const m of report.mapped)targets[m.kind]=ok(await provider(command('pin',m.reference,m.kind))).id
+  const judge=(kind,axis,value,key,prev=null,aspect=null)=>person(command('judge',{target:targets[kind],aspect,axis,value,prev},key))
+  return {store,api,person,judge,targets}
+}
+
+test('旧值不冒充本人点击，兼容派生和回执同成同败，清空不复活基线，新增后禁降级',async t=>{
+  const f=await fixture(t)
+  const {api,person,judge,targets}=await mounted(t,f)
+  try{
+    const status=()=>sql(f.path,db=>[db.prepare('SELECT status FROM understandings').get().status,
+      db.prepare("SELECT verdict FROM message_feedback WHERE message_id='reply'").get()?.verdict])
+    assert.deepEqual((await snapshot(person)).heads,[])
+    ok(await judge('message','endorse','no','selection',null,targets.line))
+    assert.deepEqual(status(),['confirmed','accepted'])
+    sql(f.path,db=>db.exec("CREATE TRIGGER fail BEFORE INSERT ON ic_receipt BEGIN SELECT RAISE(ABORT,'fail');END"))
+    const before=await snapshot(person)
+    assert.equal((await judge('message','endorse','no','reject')).error,'STORAGE')
+    assert.deepEqual(await snapshot(person),before)
+    assert.deepEqual(status(),['confirmed','accepted'])
+    sql(f.path,db=>db.exec('DROP TRIGGER fail'))
+    const m=ok(await judge('message','endorse','no','reject')).id
+    const l=ok(await judge('line','understand','no','reject-line')).id
+    assert.deepEqual(status(),['rejected','rejected'])
+    ok(await judge('line','understand','clear','clear-line',l))
+    ok(await judge('message','endorse','clear','clear',m))
+    assert.deepEqual(status(),['proposed',undefined])
+    assert.equal(ok(await judge('message','endorse','no','reject')).id,m)
+    assert.deepEqual(status(),['proposed',undefined])
+  }finally{await api.close()}
+  const recovery=await f.recover()
+  assert.equal(recovery.mode,'review-only')
+  assert.ok(recovery.changed>0 && !recovery.restored)
+  f.verifySource()
+})
+
+test('基线变化拒绝覆盖。清空失效端口并阻止旧备份自动复活',async t=>{
+  const f=await fixture(t)
+  const {api,store,person,judge}=await mounted(t,f)
+  try{
+    sql(f.path,db=>db.exec("UPDATE message_feedback SET verdict='rejected'"))
+    assert.equal((await judge('message','endorse','yes','bad')).error,'STALE')
+    store.reset()
+    await assert.rejects(snapshot(person),{code:'RESET'})
+    sql(f.path,db=>{
+      for(const {name} of db.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all()){
+        if(!['ic_space','ic_trial','sqlite_sequence'].includes(name))
+          assert.equal(db.prepare('SELECT count(*) n FROM "'+name+'"').get().n,0,name)
+      }
+    })
+  }finally{await api.close()}
+  assert.equal((await f.recover()).mode,'review-only')
+  f.verifySource()
+})
+
+test('旧线最初为 open 时清空恢复 open，已映射的原件不可单删',async t=>{
+  const f=await fixture(t,'open')
+  const {store,api,judge,targets}=await mounted(t,f)
+  try{
+    assert.throws(()=>store.forget(targets.line),{code:'REVIEW'})
+    const no=ok(await judge('line','understand','no','n'))
+    ok(await judge('line','understand','clear','c',no.id))
+    assert.equal(sql(f.path,db=>db.prepare('SELECT status FROM understandings').get().status),'open')
+    sql(f.path,db=>db.exec('CREATE TABLE future_cache(data TEXT)'))
+    assert.throws(()=>store.reset(),{code:'REVIEW'})
+    assert.equal(sql(f.path,db=>db.prepare('SELECT count(*) n FROM ic_log').get().n),4)
+  }finally{await api.close()}
+})
+
+test('只删没有后续引用的本人说法，同源回执一起删除，旧端口失效，删除后不自动回退',async t=>{
+  const f=await fixture(t)
+  f.upgrade()
+  const store=f.openStore()
+  const api=openCore({...identity,store})
+  try{
+    const p=await api.connect(await api.issue({actor:'me',role:'owner',via:'a',writer:'w',allowed:['say','read'],originAuthority:'host'}))
+    const args={kind:'experience',text:'不再保留',links:[],origin:{authority:'host',source:'1',revision:'1',part:'body'}}
+    const first=ok(await p(command('say',args,'one')))
+    ok(await p(command('say',args,'again')))
+    const second=ok(await p(command('say',{kind:'other',text:'提及',links:[{as:'about',id:first.id}]},'two')))
+    assert.throws(()=>store.forget(first.id),{code:'REVIEW'})
+    store.forget(second.id)
+    await assert.rejects(snapshot(p),{code:'RESET'})
+  }finally{await api.close()}
+  const other=f.openStore()
+  const next=openCore({...identity,store:other})
+  try{
+    const id=sql(f.path,db=>db.prepare('SELECT id FROM ic_log').get().id)
+    other.forget(id)
+    for(const table of ['ic_receipt','ic_access','ic_index','ic_link','ic_log']){
+      assert.equal(sql(f.path,db=>db.prepare('SELECT count(*) n FROM '+table).get().n),0)
+    }
+  }finally{await next.close()}
+  assert.equal((await f.recover()).mode,'review-only')
+})

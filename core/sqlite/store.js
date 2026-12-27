@@ -1,0 +1,131 @@
+import {DatabaseSync} from 'node:sqlite'
+import {openSync,closeSync,realpathSync} from 'node:fs'
+import {isAbsolute} from 'node:path'
+import {randomUUID} from 'node:crypto'
+import {Fault,requireThat as check,version} from '../domain/schema.js'
+
+import {indexKey} from '../domain/commands.js'
+import {install} from './layout.js'
+
+function refs(e) {
+  const a=e.args
+  if (e.op==='say') return a.links.map(l=>l.id)
+  return [a.target,a.aspect,a.original,a.replacement,a.prev].filter(Boolean)
+}
+
+export function connectStorage({path,mode,timeout=2000},bridge) {
+  check(isAbsolute(path) && ['create','existing'].includes(mode))
+  check(Number.isInteger(timeout) && timeout>=0 && timeout<=60000)
+  if (mode==='create') closeSync(openSync(path,'wx'))
+  const db=new DatabaseSync(realpathSync(path))
+  let bound,closed=false
+  const cache=new Map()
+  function stmt(sql) {
+    if (!cache.has(sql)) cache.set(sql,db.prepare(sql))
+    return cache.get(sql)
+  }
+  const get=(sql,...args)=>stmt(sql).get(...args)
+  const run=(sql,...args)=>stmt(sql).run(...args)
+  function identity(){
+    const layout=get('PRAGMA user_version').user_version
+    check(layout===(bridge?7:1) && get("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ic_space'"),'VERSION')
+    const meta=get('SELECT * FROM ic_space WHERE singleton=1')
+    check(meta?.layout===layout && meta.protocol===version,'VERSION')
+    return meta
+  }
+  function transaction(write,fn,initial=false) {
+    check(!closed,'RESET')
+    check(!db.isTransaction,'BUSY')
+    try {
+      db.exec(write?'BEGIN IMMEDIATE':'BEGIN')
+      const meta=identity()
+      if (!initial) check(bound && meta.epoch===bound.epoch && meta.space===bound.space && meta.owner===bound.owner,'RESET')
+      const result=fn(meta)
+      db.exec('COMMIT')
+      return result
+    } catch(error) {
+      if(db.isTransaction) db.exec('ROLLBACK')
+      if(error instanceof Fault) throw error
+      throw new Fault([5,6].includes(error.errcode & 255)?'BUSY':'STORAGE')
+    }
+  }
+  try {
+    db.exec('PRAGMA busy_timeout='+timeout+'; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON')
+    if(mode==='create'){
+      db.exec('BEGIN IMMEDIATE')
+      install(db,1)
+      db.exec('PRAGMA user_version=1; COMMIT')
+    }
+    identity()
+  } catch(e) {db.close(); throw e}
+  const parse=r=>r && JSON.parse(r.body)
+  const tx={
+    get last(){return get('SELECT coalesce(max(seq),0) AS n FROM ic_log').n},
+    page(after,through,count) {
+      return stmt('SELECT body FROM ic_log WHERE seq>? AND seq<=? ORDER BY seq LIMIT ?').all(after,through,count).map(parse)
+    },
+    get(map,k){
+      if(k==null) return
+      if(map==='tickets') return parse(get('SELECT body FROM ic_access WHERE ticket=?',k))
+      if(map==='bindings') return get('SELECT ticket FROM ic_access WHERE binding=?',k)?.ticket
+      if(map==='events') return parse(get('SELECT body FROM ic_log WHERE id=?',k))
+      if(map==='receipts'){
+        const r=get('SELECT body,id FROM ic_receipt WHERE k=?',k)
+        return r && {body:r.body,result:this.get('events',r.id)}
+      }
+      return parse(get('SELECT l.body FROM ic_index i JOIN ic_log l USING(id) WHERE kind=? AND k=?',map,k))
+    }
+  }
+  function index(e){
+    const pair=indexKey(e)
+    if(pair) run('INSERT OR REPLACE INTO ic_index VALUES(?,?,?)',...pair,e.id)
+    refs(e).forEach((ref,i)=>run('INSERT INTO ic_link VALUES(?,?,?)',e.id,i,ref))
+  }
+  function apply({grant,remove,append,receipt,result}) {
+    if(remove) run('DELETE FROM ic_access WHERE ticket=?',remove)
+    if(grant) run('INSERT INTO ic_access VALUES(?,?,?)',grant.ticket,grant.group,JSON.stringify(grant))
+    if(append){
+      run('INSERT INTO ic_log VALUES(?,?,?,?,?)',append.seq,append.id,bound.space,version,JSON.stringify(append))
+      index(append)
+      bridge?.write(db,append)
+    }
+    if(receipt) run('INSERT INTO ic_receipt VALUES(?,?,?)',receipt[0],receipt[1].body,result.id)
+    return result
+  }
+  return {
+    bind({space,owner}){
+      check(!bound,'DENIED')
+      bound=transaction(true,meta=>{
+        if(meta.space===null) run('UPDATE ic_space SET space=?,owner=?',space,owner)
+        else check(meta.space===space && meta.owner===owner,'DENIED')
+        return {space,owner,epoch:meta.epoch}
+      },true)
+    },
+    readTx:fn=>transaction(false,()=>fn(tx).result),
+    writeTx:fn=>transaction(true,()=>apply(fn(tx))),
+    rebuild:()=>transaction(true,()=>{
+      db.exec('DELETE FROM ic_link;DELETE FROM ic_index')
+      for(const r of stmt('SELECT body FROM ic_log ORDER BY seq').iterate()) index(parse(r))
+    }),
+    // Administrative operation for an unreferenced statement only. Rotation
+    // invalidates cursors even when the last remaining sequence number changes.
+    forget:id=>transaction(true,()=>{
+      const e=tx.get('events',id)
+      check(e,'NOT_FOUND')
+      check(e.op==='say' && !get('SELECT 1 FROM ic_link WHERE ref=?',id),'REVIEW')
+      bridge?.erased(db)
+      run('DELETE FROM ic_receipt WHERE id=?',id)
+      run('DELETE FROM ic_link WHERE id=?',id)
+      run('DELETE FROM ic_index WHERE id=?',id)
+      run('DELETE FROM ic_log WHERE id=?',id)
+      db.exec('DELETE FROM ic_access')
+      run('UPDATE ic_space SET epoch=?',randomUUID())
+    }),
+    reset:()=>transaction(true,meta=>{
+      if (meta.layout===7) bridge.clear(db)
+      db.exec('DELETE FROM ic_access;DELETE FROM ic_receipt;DELETE FROM ic_index;DELETE FROM ic_link;DELETE FROM ic_log')
+      run('UPDATE ic_space SET epoch=?',randomUUID())
+    }),
+    close(){ if(!closed){db.close();closed=true} }
+  }
+}
