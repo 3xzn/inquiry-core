@@ -8,6 +8,7 @@
   "exports": {
     ".": "./core/index.js",
     "./core": "./core/index.js",
+    "./core/sqlite": "./core/sqlite/index.js",
     "./compat": "./core/compat/index.js"
   },
   "files": ["core"],

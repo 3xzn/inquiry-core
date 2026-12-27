@@ -16,6 +16,7 @@ function grantFor(space,owner,input) {
 
 export function openCore({space,owner,store=memoryStore(),clock=Date.now,newId=randomUUID}) {
   check(isKey(space) && isKey(owner))
+  store.bind?.({space,owner})
   const metadata=()=>({at:clock(),id:newId()})
   function active(tx,ticket) {
     const g=tx.get('tickets',ticket)

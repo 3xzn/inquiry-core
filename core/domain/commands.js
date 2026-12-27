@@ -1,5 +1,12 @@
 import {version, tuple, position, isKey, whole, requireThat as check} from './schema.js'
 
+export function indexKey(e) {
+  const a=e.args,o=a.origin
+  if (e.op==='judge') return ['heads',position(e.actor,a)]
+  if (e.op==='amend') return ['edits',a.original]
+  if (e.op==='pin') return ['pins',tuple(e.actor,a.resource,a.revision,a.part)]
+  if (o) return ['origins',tuple(e.actor,o.authority,o.source,o.revision,o.part)]
+}
 function lookup(tx,id) {
   const event = tx.get('events',id)
   check(event,'NOT_FOUND')
@@ -33,31 +40,19 @@ export function decide(tx,g,{cmd,body},metadata) {
     return {result:prior.result}
   }
   const receipt = result => [request,{body,result}]
-  let index, id
-  if (op === 'pin') {
-    index = 'pins'
-    id = tuple(actor,a.resource,a.revision,a.part)
-  } else if (op === 'say') {
+  const [index,id]=indexKey({actor,op,args:a}) ?? []
+  if (op === 'say') {
     for (const link of a.links) lookup(tx,link.id)
-    if (a.origin) {
-      const o = a.origin
-      index = 'origins'
-      id = tuple(actor,o.authority,o.source,o.revision,o.part)
-    }
   } else if (op === 'judge') {
     pointed(tx,a)
-    index = 'heads'
-    id = position(actor,a)
     const old = tx.get(index,id)
     check((old?.id ?? null) === a.prev,'STALE')
     if (a.value === 'clear') check(old && old.args.value !== 'clear')
     else check(!tx.get('edits',a.target) && !tx.get('edits',a.aspect),'REVIEW')
-  } else {
+  } else if (op === 'amend') {
     const own = e => e.op === 'say' && e.actor === actor && e.role === role
     const original = lookup(tx,a.original)
     check(own(original),'DENIED')
-    index = 'edits'
-    id = a.original
     check((tx.get(index,id)?.id ?? null) === a.prev,'STALE')
     if (a.replacement) {
       const next = lookup(tx,a.replacement)

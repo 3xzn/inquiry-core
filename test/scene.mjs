@@ -14,6 +14,16 @@ export function ok(reply) {
 }
 export async function scene(t, options={}) {
   let sequence=0
+  if(process.env.IC_TEST_SQLITE==='1' && !options.store){
+    const {openStore}=await import('inquiry-core/core/sqlite')
+    const {mkdtempSync,rmSync}=await import('node:fs')
+    const {join}=await import('node:path')
+    const {tmpdir}=await import('node:os')
+    const root=mkdtempSync(join(tmpdir(),'ic-scene-'))
+    t.after(()=>options.store.close())
+    t.after(()=>rmSync(root,{recursive:true,force:true,maxRetries:3}))
+    options.store=openStore({path:join(root,'study.db'),mode:'create'})
+  }
   const api=await openCore({space:'study',owner:'me',...options})
   t.after(()=>api.close())
   async function bind(via,role='owner',actor=role==='owner'?'me':role,options={}) {
