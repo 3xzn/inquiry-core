@@ -1,0 +1,18 @@
+{
+  "name": "inquiry-core",
+  "version": "0.6.0-dev.1",
+  "private": true,
+  "description": "可独立回放的问学内核",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "exports": {
+    ".": "./core/index.js",
+    "./core": "./core/index.js",
+    "./compat": "./core/compat/index.js"
+  },
+  "files": ["core"],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:compat": "node --test integration/*.test.mjs"
+  }
+}
