@@ -123,6 +123,31 @@ test('旧值不冒充本人点击，兼容派生和回执同成同败，清空�
   f.verifySource()
 })
 
+test('同批两项兼容写回，末项回执失败整批恢复，原键重试只写一次',async t=>{
+  const f=await fixture(t)
+  const {api,person,targets}=await mounted(t,f)
+  try{
+    const ticket=await api.issue({actor:'me',role:'owner',via:'host',writer:'bulk',allowed:['judge']})
+    const commands=['message','line'].map((kind,i)=>command('judge',{target:targets[kind],aspect:null,
+      axis:i?'understand':'endorse',value:'no',prev:null},'batch.'+kind))
+    const status=()=>sql(f.path,db=>[db.prepare('SELECT status FROM understandings').get().status,
+      db.prepare("SELECT verdict FROM message_feedback WHERE message_id='reply'").get().verdict,
+      db.prepare('SELECT count(*) n FROM line_feedback').get().n])
+    const initial=status(),before=await snapshot(person)
+    sql(f.path,db=>db.exec(`CREATE TRIGGER fail_tail BEFORE INSERT ON ic_receipt
+      WHEN json_extract(NEW.body,'$.key')='batch.line' BEGIN SELECT RAISE(ABORT,'fail');END`))
+    await assert.rejects(api.batch(ticket,commands),{code:'STORAGE'})
+    assert.deepEqual(await snapshot(person),before)
+    assert.deepEqual(status(),initial)
+    sql(f.path,db=>db.exec('DROP TRIGGER fail_tail'))
+    const committed=await api.batch(ticket,commands)
+    assert.deepEqual(status(),['rejected','rejected',initial[2]+1])
+    assert.deepEqual(await api.batch(ticket,commands),committed)
+    assert.deepEqual(status(),['rejected','rejected',initial[2]+1])
+  }finally{await api.close()}
+  f.verifySource()
+})
+
 test('基线变化拒绝覆盖。清空失效端口并阻止旧备份自动复活',async t=>{
   const f=await fixture(t)
   const {api,store,person,judge}=await mounted(t,f)

@@ -1,6 +1,8 @@
 import {randomUUID} from 'node:crypto'
 import {Fault, requireThat as check, isKey, text, version, rights, tuple, validate, writes} from '../domain/schema.js'
 import {decide,query} from '../domain/commands.js'
+import {planBatch} from '../domain/batch.js'
+import {chunks} from './chunks.js'
 import {memoryStore} from './memory.js'
 import {selectCurrent} from '../domain/select.js'
 import {referrers} from '../domain/references.js'
@@ -60,6 +62,11 @@ export function openCore({space,owner,store=memoryStore(),clock=Date.now,newId=r
   const select=(ticket,ids)=>read(ticket,tx=>selectCurrent(tx,ids))
   const references=(ticket,id,page)=>read(ticket,tx=>referrers(tx,id,page))
   const track=(ticket,ids)=>trackedReader(read,ticket,ids)
-  return {issue,connect,select,references,track,revoke:async ticket=>store.writeTx(()=>({remove:ticket,result:true})),
+  async function batch(ticket,commands){
+    check(typeof store.batchTx==='function','VERSION')
+    return store.batchTx(tx=>planBatch(tx,active(tx,ticket),commands,metadata))
+  }
+  const batches=(ticket,source,options)=>chunks(batch,ticket,source,options)
+  return {issue,connect,select,references,track,batch,batches,revoke:async ticket=>store.writeTx(()=>({remove:ticket,result:true})),
     close:async()=>store.close()}
 }

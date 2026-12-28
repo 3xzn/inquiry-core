@@ -166,6 +166,11 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
     }),
     readTx:fn=>transaction(false,()=>fn(tx).result),
     writeTx:fn=>transaction(true,()=>apply(fn(tx))),
+    batchTx:fn=>transaction(true,()=>{
+      const {batch,result}=fn(tx)
+      batch.forEach(apply)
+      return result
+    }),
     rebuild:()=>transaction(true,()=>{
       db.exec('DELETE FROM ic_link;DELETE FROM ic_index')
       for(const r of stmt('SELECT body FROM ic_log ORDER BY seq').iterate()) index(parse(r))

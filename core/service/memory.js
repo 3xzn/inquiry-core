@@ -79,12 +79,14 @@ export function memoryStore() {
     try {
       const changes=fn(tx)
       const result=structuredClone(changes.result)
-      if (write) apply(changes)
+      if(write==='batch')changes.batch.forEach(apply)
+      else if(write)apply(changes)
       return result
     } finally {busy=false}
   }
   return {
     readTx: fn=>run(fn,false), writeTx: fn=>run(fn,true),
+    batchTx: fn=>run(fn,'batch'),
     close() {
       check(!busy,'BUSY')
       closed=true
