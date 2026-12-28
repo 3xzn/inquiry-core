@@ -49,6 +49,20 @@ test('内存与持久化逐项等价，重启后丢失回执可重取，同源�
   assert.deepEqual(await snapshot(q),await snapshot(a))
   await mem.close()
 })
+test('跨连接重建后局部读仍能看到修订和末笔，清空使旧票失效',async t=>{
+  const {open}=fixture(t)
+  const writer=open('create')
+  const port=await history(writer.api)
+  const other=open()
+  const ticket=await other.api.issue({...grant,writer:'viewer',allowed:['read']})
+  const before=await snapshot(port)
+  const ids=before.items.map(e=>e.id)
+  writer.store.rebuild()
+  assert.deepEqual(await other.api.select(ticket,ids),{partial:true,...before})
+  writer.store.reset()
+  await assert.rejects(other.api.select(ticket,ids),{code:'RESET'})
+})
+
 test('持锁与提交末端故障不留下事件、索引或回执，按原键重试',async t=>{
   const {path,open}=fixture(t)
   const {api}=open('create')

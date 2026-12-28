@@ -85,6 +85,11 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
     page(after,through,count) {
       return stmt('SELECT body FROM ic_log WHERE seq>? AND seq<=? ORDER BY seq LIMIT ?').all(after,through,count).map(parse)
     },
+    *precedences(ref){
+      const rows=stmt(`SELECT l.body FROM ic_link r JOIN ic_log l ON l.id=r.id
+        WHERE r.ref=? AND json_extract(l.body,'$.args.kind')='precedes'`).iterate(ref)
+      for(const row of rows)yield parse(row)
+    },
     get(map,k){
       if(k==null) return
       if(map==='tickets') return parse(get('SELECT body FROM ic_access WHERE ticket=?',k))

@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {Fault, requireThat as check, isKey, text, version, rights, tuple, validate, writes} from '../domain/schema.js'
 import {decide,query} from '../domain/commands.js'
 import {memoryStore} from './memory.js'
+import {selectCurrent} from '../domain/select.js'
 
 function grantFor(space,owner,input) {
   const {actor,role,via,writer,binding='main',originAuthority,allowed=[]} = input
@@ -47,6 +48,13 @@ export function openCore({space,owner,store=memoryStore(),clock=Date.now,newId=r
       }
     }
   }
-  return {issue,connect,revoke:async ticket=>store.writeTx(()=>({remove:ticket,result:true})),
+  async function select(ticket,ids) {
+    return store.readTx(tx=>{
+      const grant=active(tx,ticket)
+      check(grant.allowed.includes('read'),'DENIED')
+      return {result:selectCurrent(tx,ids)}
+    })
+  }
+  return {issue,connect,select,revoke:async ticket=>store.writeTx(()=>({remove:ticket,result:true})),
     close:async()=>store.close()}
 }
