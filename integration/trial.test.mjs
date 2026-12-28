@@ -338,11 +338,34 @@ test('尚未评价的回答也可独立指向，没有基线就不能首次撤�
   }finally{await api.close()}
 })
 
+test('复用编目连接时仍能识别外部版本、结构与身份变化，关闭后拒绝重用',async t=>{
+  const f=await fixture(t)
+  f.upgrade()
+  const teach=f.teaching({reuseConnection:true})
+  try{
+    assert.equal(teach.catalog('s').mapped.length,2)
+    sql(f.path,db=>db.exec('PRAGMA user_version=8'))
+    assert.throws(()=>teach.catalog('s'),{code:'VERSION'})
+    sql(f.path,db=>db.exec("PRAGMA user_version=7; UPDATE ic_space SET owner='other'"))
+    assert.throws(()=>teach.catalog('s'),{code:'RESET'})
+    sql(f.path,db=>db.exec("UPDATE ic_space SET owner='me'; ALTER TABLE materials RENAME TO pending"))
+    assert.throws(()=>teach.catalog('s'),{code:'VERSION'})
+    sql(f.path,db=>db.exec('ALTER TABLE pending RENAME TO materials'))
+    assert.equal(teach.catalog('s').mapped.length,2)
+  }finally{teach.close()}
+  assert.throws(()=>teach.catalog('s'),{code:'RESET'})
+})
+
 test('教学会话只读到本次绑定，代次变化后旧教学入口失效',async t=>{
   const f=await fixture(t)
   f.upgrade()
   const teach=f.teaching()
   assert.deepEqual(teach.catalog('wrong').mapped,[])
+  assert.deepEqual(teach.catalog('s','other').mapped,[])
+  assert.deepEqual(teach.catalog('wrong','reply').mapped,[])
+  assert.equal(teach.catalog('s','reply').mapped.length,2)
+  assert.deepEqual(teach.catalog('s',undefined,{pinnedOnly:true}).mapped,[])
+  assert.throws(()=>teach.catalog('s',''),{code:'INVALID'})
   const rows=teach.catalog('s').mapped
   assert.equal(rows.length,2)
   assert.equal(rows.find(r=>r.kind==='line').parts[0].result,'配方')

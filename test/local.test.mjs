@@ -26,6 +26,11 @@ test('本地派生项与主记录同事务，旧回执不重复派生，授权�
   const {store,api}=open('create')
   const grant={actor:'me',via:'a',writer:'b',role:'owner',allowed:['read','say']}
   const ticket=await api.issue(grant)
+  store.local(ticket,0,kv=>{
+    for(const k of ['notice','notice.','notice.甲','notice.🌱','notice/','其他.甲'])kv.set(k,k)
+    assert.deepEqual(kv.entries('notice.').map(([key])=>key),['notice.','notice.甲','notice.🌱'])
+    assert.deepEqual(kv.entries('其他.'),[['其他.甲','其他.甲']])
+  })
   const old=new DatabaseSync(path)
   try{
     assert.throws(()=>old.exec('DELETE FROM ic_access'),/ic_projection_id/)

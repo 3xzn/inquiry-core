@@ -8,6 +8,26 @@ const raw={kind:'experience',text:'黎曼猜想如何证明？',links:[]}
 const where=target=>({target,aspect:null,axis:'endorse'})
 const rejected=(result,error)=>assert.deepEqual(result,{v:version,ok:false,error})
 
+test('固定原件的成组末笔判断只读本人整项，在同一上界核对权限与撤回',async t=>{
+  const {api,me,source,tutor,bind}=await scene(t)
+  const pin=part=>source.write('pin',{resource:'demo',revision:'one',part,label:'原件'})
+  const a=await pin('a'),b=await pin('b')
+  const id=await me.judge(a,'understand','yes')
+  await me.judge(a,'endorse','no',null,b)
+  const cut=await api.pinHeads(me.ticket,[b,a])
+  assert.equal(cut.through,(await me.view()).through)
+  assert.deepEqual(cut.rows,[{understand:null,endorse:null},{understand:{id,value:'yes'},endorse:null}])
+  const cleared=await me.judge(a,'understand','clear',id)
+  assert.deepEqual((await api.pinHeads(me.ticket,[a])).rows[0].understand,{id:cleared,value:'clear'})
+  await assert.rejects(api.pinHeads(me.ticket,[id]),{code:'REVIEW'})
+  await assert.rejects(api.pinHeads(me.ticket,Array(33).fill(a)),{code:'INVALID'})
+  await assert.rejects(api.pinHeads(tutor.ticket,[a]),{code:'DENIED'})
+  const only=await bind('head','owner','me',{allowed:['head']})
+  await assert.rejects(api.pinHeads(only.ticket,[a]),{code:'DENIED'})
+  await api.revoke(me.ticket)
+  await assert.rejects(api.pinHeads(me.ticket,[a]),{code:'RESET'})
+})
+
 test('发票只接受普通权限数组，拒绝二次读取变更及访问器，原授权保持有效',async t=>{
   const {api,bind}=await scene(t)
   const reader=await bind('panel','reader')

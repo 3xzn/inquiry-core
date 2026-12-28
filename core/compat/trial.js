@@ -51,7 +51,15 @@ async function copy(source,target){
 function exclusive(path,fn,upgrade=true){
   const db=new DatabaseSync(path)
   try{
-    db.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=2000;'+(upgrade?'BEGIN EXCLUSIVE':'BEGIN IMMEDIATE'))
+    db.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=2000')
+    return transaction(db,fn,upgrade)
+  }finally{db.close()}
+}
+
+function transaction(db,fn,upgrade){
+  check(!db.isTransaction,'BUSY')
+  try{
+    db.exec(upgrade?'BEGIN EXCLUSIVE':'BEGIN IMMEDIATE')
     const result=fn(db)
     if(upgrade)verify(db)
     db.exec('COMMIT')
@@ -59,7 +67,7 @@ function exclusive(path,fn,upgrade=true){
   }catch(error){
     if(db.isTransaction)db.exec('ROLLBACK')
     throw error
-  }finally{db.close()}
+  }
 }
 
 // Only for closed, offline v6 copies. Never hash a live source without its WAL.
@@ -106,6 +114,7 @@ export function resumeTrial({root,owner,space,run,backupHash,initialHash}){
       check(layout(db)===6,'VERSION')
       check(fingerprint(path)===initialHash,'REVIEW')
       install(db,7,space,owner)
+      db.exec('CREATE INDEX ic_message_lookup ON events(message_id,session_id,kind)')
       db.exec('CREATE TABLE ic_trial(run TEXT PRIMARY KEY,erased INTEGER NOT NULL DEFAULT 0,edited INTEGER NOT NULL DEFAULT 0) STRICT')
       db.prepare('INSERT INTO ic_trial(run) VALUES(?)').run(run)
       // A teaching-only change also rules out automatic rollback, even if no
@@ -160,25 +169,53 @@ export function resumeTrial({root,owner,space,run,backupHash,initialHash}){
     renameSync(pending,restored)
     return {mode:'restored-copy',preserved,restored}
   }
-  function teaching(){
+  function teaching({reuseConnection=false}={}){
     const db=new DatabaseSync(path,{readOnly:true})
     let epoch
     try{
       checkTrial(db)
       epoch=db.prepare('SELECT epoch FROM ic_space').get().epoch
     }finally{db.close()}
+    const checks=new WeakMap()
+    let writer,closed=false
     function validate(conn){
-      checkTrial(conn)
-      const meta=conn.prepare('SELECT * FROM ic_space').get()
-      check(meta.epoch===epoch && meta.space===space && meta.owner===owner,'RESET')
-      check(conn.prepare('SELECT erased FROM ic_trial').get().erased===0,'RESET')
+      check(!closed,'RESET')
+      let current=checks.get(conn)
+      if(!current){
+        current={schema:conn.prepare('PRAGMA schema_version'),version:conn.prepare('PRAGMA user_version')}
+        checks.set(conn,current)
+      }
+      const schema=current.schema.get().schema_version
+      // Cache structure only. Recheck runtime identity and erasure on every call.
+      if(current.checked!==schema){
+        checkTrial(conn)
+        current.identity=conn.prepare(`SELECT epoch,space,owner,layout,protocol,run,erased
+          FROM ic_space CROSS JOIN ic_trial WHERE singleton=1`)
+        current.checked=schema
+      }
+      const meta=current.identity.get()
+      check(current.version.get().user_version===7 && meta?.layout===7 && meta.protocol==='0.6' && meta.run===run,'VERSION')
+      check(meta.epoch===epoch && meta.space===space && meta.owner===owner && !meta.erased,'RESET')
       return true
     }
-    function catalog(session){
+    function catalog(session,message,{pinnedOnly=false}={}){
+      check(!closed,'RESET')
       check(typeof session==='string' && session.trim())
-      return exclusive(path,conn=>{validate(conn);return mapLegacy(conn,session)},false)
+      check(message===undefined||typeof message==='string'&&message.trim())
+      check(typeof pinnedOnly==='boolean')
+      const collect=conn=>{validate(conn);return mapLegacy(conn,session,message,pinnedOnly)}
+      if(!reuseConnection)return exclusive(path,collect,false)
+      if(!writer){
+        writer=new DatabaseSync(path)
+        writer.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=2000')
+      }
+      return transaction(writer,collect,false)
     }
-    return Object.freeze({path,validate,catalog})
+    function close(){
+      if(!closed)writer?.close()
+      closed=true
+    }
+    return Object.freeze({path,validate,catalog,close})
   }
   return {root,path,base,descriptor,upgrade,openStore,recover,teaching}
 }

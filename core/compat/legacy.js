@@ -28,14 +28,25 @@ function eligible(db,kind,r){
   return sessions.length===1 && sessions[0].session_id===r.sid
 }
 
-export function mapLegacy(db,session){
+export function mapLegacy(db,session,message,pinnedOnly=false){
   if(session===undefined)db.exec(`CREATE TABLE ic_legacy(token TEXT PRIMARY KEY,kind TEXT NOT NULL,original TEXT NOT NULL,
     baseline TEXT NOT NULL,expected TEXT NOT NULL,target TEXT UNIQUE REFERENCES ic_log(id),
     UNIQUE(kind,original)) STRICT`)
   const mapped=[],unresolved=[]
   for(const [kind,sql] of [['message',allMessages],['line',lineSQL]]){
-    const query=session===undefined?sql:'SELECT * FROM ('+sql+') WHERE sid=?'
-    for(const row of db.prepare(query+' ORDER BY 1').all(...(session===undefined?[]:[session]))){
+    let query=session===undefined?sql:'SELECT * FROM ('+sql+') WHERE sid=?'
+    const params=session===undefined?[]:[session]
+    if(message!==undefined){
+      query+=kind==='line'?' AND mid=?':' AND id=?'
+      params.push(message)
+    }
+    // Delivery can only reference existing pins. Still validate each returned
+    // row against the live legacy tables, including revisions and ownership.
+    if(pinnedOnly){
+      query+=' AND id IN (SELECT original FROM ic_legacy WHERE kind=? AND target IS NOT NULL)'
+      params.push(kind)
+    }
+    for(const row of db.prepare(query+' ORDER BY 1').all(...params)){
       const info={kind,id:row.id,session:row.sid,status:row.status,at:row.at}
       if(kind==='line')info.message=row.mid
       if(kind==='line')info.initial=row.initial??row.status

@@ -130,6 +130,12 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
       delete(k){verify(k);run('DELETE FROM ic_local WHERE k=?',k)},
       entries(prefix){
         verify(prefix)
+        // For ASCII namespaces use the primary key range, including arbitrary
+        // Unicode suffixes. Keep the general predicate for other callers.
+        if(/^[\x20-\x7e]+$/.test(prefix)){
+          const end=prefix.slice(0,-1)+String.fromCharCode(prefix.charCodeAt(prefix.length-1)+1)
+          return stmt('SELECT k,value FROM ic_local WHERE k>=? AND k<?').all(prefix,end).map(r=>[r.k,JSON.parse(r.value)])
+        }
         return stmt('SELECT k,value FROM ic_local WHERE instr(k,?)=1').all(prefix).map(r=>[r.k,JSON.parse(r.value)])
       }
     }
