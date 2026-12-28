@@ -5,7 +5,8 @@ import {planBatch} from '../domain/batch.js'
 import {chunks} from './chunks.js'
 import {memoryStore} from './memory.js'
 import {selectCurrent} from '../domain/select.js'
-import {referrers} from '../domain/references.js'
+import {referrers,walk as traverse} from '../domain/references.js'
+import {history} from '../domain/history.js'
 import {trackedReader} from '../domain/track.js'
 
 function grantFor(space,owner,input) {
@@ -67,6 +68,8 @@ export function openCore({space,owner,store=memoryStore(),clock=Date.now,newId=r
     return store.batchTx(tx=>planBatch(tx,active(tx,ticket),commands,metadata))
   }
   const batches=(ticket,source,options)=>chunks(batch,ticket,source,options)
-  return {issue,connect,select,references,track,batch,batches,revoke:async ticket=>store.writeTx(()=>({remove:ticket,result:true})),
+  const find=(ticket,filter,page)=>read(ticket,tx=>history(tx,filter,page))
+  const walk=(ticket,id,options)=>read(ticket,tx=>traverse(tx,id,options))
+  return {issue,connect,select,references,track,find,walk,batch,batches,revoke:async ticket=>store.writeTx(()=>({remove:ticket,result:true})),
     close:async()=>store.close()}
 }

@@ -3,7 +3,8 @@ import {copyJSON,requireThat as check} from '../domain/schema.js'
 // Each yield is a separate durable boundary for SQLite. The producer owns the
 // source checkpoint. It must keep stable keys and replay an uncertain chunk
 // verbatim. Never retry STALE, RESET, failed validations or ambiguous delivery.
-export async function* chunks(batch,ticket,source,{signal}={}){
+export async function* chunks(batch,ticket,source,{signal,pauseMs=0}={}){
+  check(Number.isSafeInteger(pauseMs) && pauseMs>=0 && pauseMs<=1000)
   signal?.throwIfAborted()
   for await(const input of source){
     signal?.throwIfAborted()
@@ -21,7 +22,9 @@ export async function* chunks(batch,ticket,source,{signal}={}){
       }
     }
     yield committed
-    await new Promise(resolve=>setImmediate(resolve))
+    // An optional idle interval makes it easier for another process to take
+    // the SQLite write lock.
+    await new Promise(resolve=>pauseMs?setTimeout(resolve,pauseMs):setImmediate(resolve))
     signal?.throwIfAborted()
   }
 }

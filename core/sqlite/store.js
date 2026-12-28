@@ -5,7 +5,8 @@ import {randomUUID} from 'node:crypto'
 import {Fault,requireThat as check,tuple,version} from '../domain/schema.js'
 
 import {indexKey} from '../domain/commands.js'
-import {affectsProjection,install} from './layout.js'
+import {affectsProjection,install,installLookupIndexes} from './layout.js'
+import {filteredPage,installHistoryIndexes} from './history.js'
 import {refs} from '../domain/references.js'
 
 export function connectStorage({path,mode,timeout=2000,projection},bridge) {
@@ -80,6 +81,7 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
     page(after,through,count) {
       return stmt('SELECT body FROM ic_log WHERE seq>? AND seq<=? ORDER BY seq LIMIT ?').all(after,through,count).map(parse)
     },
+    history:(...args)=>filteredPage(db,...args),
     changes(after,count){
       return stmt(`SELECT body FROM ic_log WHERE seq>? AND ${affectsProjection}
         ORDER BY seq LIMIT ?`).all(after,count).map(parse)
@@ -147,6 +149,10 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
     if(receipt) run('INSERT INTO ic_receipt VALUES(?,?,?)',receipt[0],receipt[1].body,result.id)
     return result
   }
+  function rebuild(){
+    db.exec('DELETE FROM ic_link;DELETE FROM ic_index')
+    for(const r of stmt('SELECT body FROM ic_log ORDER BY seq').iterate())index(parse(r))
+  }
   return {
     bind({space,owner}){
       check(!bound,'DENIED')
@@ -171,9 +177,15 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
       batch.forEach(apply)
       return result
     }),
-    rebuild:()=>transaction(true,()=>{
-      db.exec('DELETE FROM ic_link;DELETE FROM ic_index')
-      for(const r of stmt('SELECT body FROM ic_log ORDER BY seq').iterate()) index(parse(r))
+    rebuild:()=>transaction(true,rebuild),
+    prepareIndexes:()=>transaction(true,()=>{
+      const previous=get("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='ic_order_pair'")
+      if(!previous){
+        db.exec('DROP INDEX IF EXISTS ic_reverse')
+        installLookupIndexes(db)
+        rebuild()
+      }
+      installHistoryIndexes(db)
     }),
     // Administrative operation for an unreferenced statement only. Rotation
     // invalidates cursors even when the last remaining sequence number changes.

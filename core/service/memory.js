@@ -1,4 +1,5 @@
 import {requireThat as check,tuple} from '../domain/schema.js'
+import {matches} from '../domain/history.js'
 import {precedence,refs} from '../domain/references.js'
 
 function page(rows,after,count){
@@ -20,6 +21,14 @@ export function memoryStore() {
     .map(key=>[key,new Map()]))
   let busy=false, closed=false
   const tx = {
+    history(filter,after,through,count){
+      const items=[]
+      // This store has no deletion or gaps, so after is the next array offset.
+      for(let i=after;i<through && items.length<count;i++){
+        if(matches(log[i],filter))items.push(log[i])
+      }
+      return items
+    },
     referrers(ref,after,through,count){
       const bucket=reverse.get(ref)
       if(!bucket)return []

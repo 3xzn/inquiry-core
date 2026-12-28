@@ -34,3 +34,32 @@ export function referrers(tx,id,input){
   if(more)ids.pop()
   return {through,ids,next:more?ids.at(-1):null}
 }
+
+// One snapshot per walk. Raw endpoints may point outside the result. Do not
+// interpret a bounded neighborhood as a complete projected learning history.
+export function walk(tx,id,input){
+  const options=copyJSON(input)
+  shape(options,'direction depth limit through')
+  const {direction,depth,limit}=options
+  check(isKey(id) && ['out','in'].includes(direction))
+  check(whole(depth) && depth<=8 && whole(limit) && limit>0 && limit<=100)
+  const last=tx.last,through=options.through===null?last:options.through
+  check(whole(through) && through<=last)
+  const root=tx.get('events',id)
+  check(root && root.seq<=through,'NOT_FOUND')
+  const nodes=[{depth:0,event:root}],seen=new Set([id])
+  let truncated=false
+  outer: for(const node of nodes){
+    if(node.depth===depth)break
+    const targets=direction==='out'?refs(node.event):tx.referrers(node.event.id,'',through,limit+1)
+    for(const target of targets){
+      if(seen.has(target))continue
+      if(seen.size===limit){truncated=true;break outer}
+      const event=tx.get('events',target)
+      check(event && event.seq<=through,'STORAGE')
+      seen.add(target)
+      nodes.push({depth:node.depth+1,event})
+    }
+  }
+  return {partial:true,through,nodes,truncated}
+}

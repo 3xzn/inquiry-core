@@ -29,6 +29,20 @@ test('材料共引只增加回执，批内来源冲突整笔失败，判定不�
   assert.deepEqual((await me.view()).items.map(e=>e.seq),[1,2,3])
 })
 
+test('分段间隔必须有限，暂停期间取消不再提交',async t=>{
+  const {api,me}=await scene(t)
+  for(const pauseMs of [-1,1.2,1001,'1']){
+    await assert.rejects(api.batches(me.ticket,[pair],{pauseMs}).next(),{code:'INVALID'})
+  }
+  const ctl=new AbortController()
+  const stream=api.batches(me.ticket,[pair,[say('c')]],{pauseMs:2,signal:ctl.signal})
+  assert.equal((await stream.next()).value.length,2)
+  const next=stream.next()
+  ctl.abort()
+  await assert.rejects(next,{name:'AbortError'})
+  assert.equal((await me.view()).through,2)
+})
+
 test('尾项派生故障、锁冲突和重开后的断点重试不留半批',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'ic-batch-')),path=join(dir,'tmp.db')
   const stores=[]
