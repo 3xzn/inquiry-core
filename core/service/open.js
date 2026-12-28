@@ -3,6 +3,8 @@ import {Fault, requireThat as check, isKey, text, version, rights, tuple, valida
 import {decide,query} from '../domain/commands.js'
 import {memoryStore} from './memory.js'
 import {selectCurrent} from '../domain/select.js'
+import {referrers} from '../domain/references.js'
+import {trackedReader} from '../domain/track.js'
 
 function grantFor(space,owner,input) {
   const {actor,role,via,writer,binding='main',originAuthority,allowed=[]} = input
@@ -48,13 +50,16 @@ export function openCore({space,owner,store=memoryStore(),clock=Date.now,newId=r
       }
     }
   }
-  async function select(ticket,ids) {
+  async function read(ticket,fn){
     return store.readTx(tx=>{
       const grant=active(tx,ticket)
       check(grant.allowed.includes('read'),'DENIED')
-      return {result:selectCurrent(tx,ids)}
+      return {result:fn(tx)}
     })
   }
-  return {issue,connect,select,revoke:async ticket=>store.writeTx(()=>({remove:ticket,result:true})),
+  const select=(ticket,ids)=>read(ticket,tx=>selectCurrent(tx,ids))
+  const references=(ticket,id,page)=>read(ticket,tx=>referrers(tx,id,page))
+  const track=(ticket,ids)=>trackedReader(read,ticket,ids)
+  return {issue,connect,select,references,track,revoke:async ticket=>store.writeTx(()=>({remove:ticket,result:true})),
     close:async()=>store.close()}
 }

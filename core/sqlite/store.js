@@ -2,16 +2,11 @@ import {DatabaseSync} from 'node:sqlite'
 import {openSync,closeSync,realpathSync} from 'node:fs'
 import {isAbsolute} from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {Fault,requireThat as check,version} from '../domain/schema.js'
+import {Fault,requireThat as check,tuple,version} from '../domain/schema.js'
 
 import {indexKey} from '../domain/commands.js'
-import {install} from './layout.js'
-
-function refs(e) {
-  const a=e.args
-  if (e.op==='say') return a.links.map(l=>l.id)
-  return [a.target,a.aspect,a.original,a.replacement,a.prev].filter(Boolean)
-}
+import {affectsProjection,install} from './layout.js'
+import {refs} from '../domain/references.js'
 
 export function connectStorage({path,mode,timeout=2000,projection},bridge) {
   if(projection) check(typeof projection.id==='string' && projection.id.length>0 &&
@@ -85,9 +80,24 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
     page(after,through,count) {
       return stmt('SELECT body FROM ic_log WHERE seq>? AND seq<=? ORDER BY seq LIMIT ?').all(after,through,count).map(parse)
     },
-    *precedences(ref){
-      const rows=stmt(`SELECT l.body FROM ic_link r JOIN ic_log l ON l.id=r.id
-        WHERE r.ref=? AND json_extract(l.body,'$.args.kind')='precedes'`).iterate(ref)
+    changes(after,count){
+      return stmt(`SELECT body FROM ic_log WHERE seq>? AND ${affectsProjection}
+        ORDER BY seq LIMIT ?`).all(after,count).map(parse)
+    },
+    referrers(ref,after,through,count){
+      return stmt(`SELECT DISTINCT r.id FROM ic_link r CROSS JOIN ic_log l ON l.id=r.id
+        WHERE r.ref=? AND r.id>? AND l.seq<=? ORDER BY r.id LIMIT ?`)
+        .all(ref,after,through,count).map(row=>row.id)
+    },
+    *precedences(left,right){
+      // Older layouts have just the reference index. Never upgrade on open.
+      const indexed=get("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='ic_order_pair'")
+      const rows=indexed
+        ? stmt('SELECT l.body FROM ic_index i JOIN ic_log l USING(id) WHERE i.kind=?')
+          .iterate('pair:'+tuple(left,right))
+        : stmt(`SELECT l.body FROM ic_link r CROSS JOIN ic_log l ON l.id=r.id
+          WHERE r.ref=? AND EXISTS(SELECT 1 FROM ic_link p WHERE p.ref=? AND p.id=r.id)
+          AND json_extract(l.body,'$.args.kind')='precedes'`).iterate(left,right)
       for(const row of rows)yield parse(row)
     },
     get(map,k){

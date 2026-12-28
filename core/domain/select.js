@@ -1,9 +1,10 @@
 import {copyJSON,isKey,position,requireThat as check} from './schema.js'
 import {project} from './project.js'
+import {precedence} from './references.js'
 
 // The caller already has full read permission. Restrict the returned rows, not
 // the evidence used to decide their current status. No historical cuts here.
-export function selectCurrent(tx,input) {
+export function selectCurrent(tx,input,watch) {
   const ids=copyJSON(input)
   check(Array.isArray(ids) && ids.length>0 && ids.length<=32 && ids.every(isKey))
   const wanted=new Set(ids)
@@ -28,10 +29,13 @@ export function selectCurrent(tx,input) {
       // An opposite claim can arrive later and need not reference this claim.
       // Only endpoints affect pair matching. Its other fields are never returned.
       if(wanted.has(id) && a.kind==='precedes'){
-        const from=a.links.find(l=>l.as==='from')?.id
-        if(from && !scanned.has(from)){
-          scanned.add(from)
-          for(const other of tx.precedences(from))include(other)
+        const pair=precedence(e)
+        if(pair && !scanned.has(pair.key)){
+          scanned.add(pair.key)
+          for(const other of tx.precedences(pair.right,pair.left)){
+            const match=precedence(other)
+            if(match?.left===pair.right && match.right===pair.left)include(other)
+          }
         }
       }
     }else if(e.op==='judge'){
@@ -39,6 +43,10 @@ export function selectCurrent(tx,input) {
       pending.add(a.target)
       if(a.aspect!==null)pending.add(a.aspect)
     }
+  }
+  if(watch){
+    watch.dependencies=pending
+    watch.pairs=scanned
   }
   const events=[...context.values()].sort((a,b)=>a.seq-b.seq)
   const {heads,statements}=project(events)

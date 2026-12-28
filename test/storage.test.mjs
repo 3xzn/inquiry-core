@@ -78,6 +78,52 @@ test('持锁与提交末端故障不留下事件、索引或回执，按原键�
     assert.equal(ok(await p(say)).seq,1)
   }finally{db.close()}
 })
+test('两连接在新旧索引上读相反先后主张，重建、遗忘和换代不留旧结果',async t=>{
+  for(const legacy of [false,true]){
+    const {path,open}=fixture(t)
+    const created=open('create')
+    await created.api.close()
+    if(legacy){
+      const db=new DatabaseSync(path)
+      try{
+        db.exec(`DROP TRIGGER ic_order_pair; DROP INDEX ic_changes; DROP INDEX ic_reverse;
+          CREATE INDEX ic_reverse ON ic_link(ref);`)
+      }finally{db.close()}
+    }
+    const {api,store}=open()
+    const other=open().api
+    const ticket=await api.issue(grant)
+    const port=await api.connect(ticket)
+    let n=0
+    async function sayItem(kind,links=[]){
+      const reply=await port(command('say',{kind,text:'合成',links},'w'+ ++n))
+      return ok(reply).id
+    }
+    const a=await sayItem('experience'),b=await sayItem('experience')
+    const from=(id)=>({as:'from',id})
+    const to=(id)=>({as:'to',id})
+    const first=await sayItem('precedes',[from(a),to(b)])
+    const track=other.track(ticket,[first])
+    assert.deepEqual((await track()).statements[0].opposite,[])
+    const reverse=await sayItem('precedes',[{as:'about',id:a},to(a),from(b),from(b)])
+    const second=await sayItem('precedes',[from(b),to(a)])
+    await sayItem('precedes',[from(a),from(b),to(a)])
+    const page={after:null,through:null,limit:10}
+    assert.deepEqual((await track()).statements[0].opposite,[reverse,second])
+    const before=await other.references(ticket,a,page)
+    store.rebuild()
+    assert.deepEqual(await other.references(ticket,a,page),before)
+    assert.deepEqual((await other.select(ticket,[first])).statements[0].opposite,[reverse,second])
+    store.forget(reverse)
+    await assert.rejects(track(),{code:'RESET'})
+    await assert.rejects(other.references(ticket,a,page),{code:'RESET'})
+    const fresh=open().api
+    const key=await fresh.issue(grant)
+    assert.deepEqual((await fresh.select(key,[first])).statements[0].opposite,[second])
+    assert.ok(!(await fresh.references(key,a,page)).ids.includes(reverse))
+  }
+})
+
 test('代次清空使所有已连接端口失效；路径、版本和所有者不可偷换',async t=>{
   const {path,open}=fixture(t)
   assert.throws(()=>open())
