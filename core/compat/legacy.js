@@ -28,17 +28,33 @@ function eligible(db,kind,r){
   return sessions.length===1 && sessions[0].session_id===r.sid
 }
 
-export function mapLegacy(db){
-  db.exec(`CREATE TABLE ic_legacy(token TEXT PRIMARY KEY,kind TEXT NOT NULL,original TEXT NOT NULL,
+export function mapLegacy(db,session){
+  if(session===undefined)db.exec(`CREATE TABLE ic_legacy(token TEXT PRIMARY KEY,kind TEXT NOT NULL,original TEXT NOT NULL,
     baseline TEXT NOT NULL,expected TEXT NOT NULL,target TEXT UNIQUE REFERENCES ic_log(id),
     UNIQUE(kind,original)) STRICT`)
   const mapped=[],unresolved=[]
   for(const [kind,sql] of [['message',allMessages],['line',lineSQL]]){
-    for(const row of db.prepare(sql+' ORDER BY 1').all()){
+    const query=session===undefined?sql:'SELECT * FROM ('+sql+') WHERE sid=?'
+    for(const row of db.prepare(query+' ORDER BY 1').all(...(session===undefined?[]:[session]))){
       const info={kind,id:row.id,session:row.sid,status:row.status,at:row.at}
+      if(kind==='line')info.message=row.mid
       if(kind==='line')info.initial=row.initial??row.status
       if(!eligible(db,kind,row)){
         unresolved.push({...info,reason:'消息绑定缺失或有歧义、非本人发问或已被取代'})
+        continue
+      }
+      if(session!==undefined){
+        info.parts=kind==='line'
+          ? db.prepare("SELECT connection,result FROM understandings WHERE id=?").all(row.id)
+          : db.prepare("SELECT connection,result FROM events WHERE session_id=? AND message_id=? AND kind='answer' ORDER BY rowid").all(session,row.id)
+      }
+      const prior=db.prepare('SELECT * FROM ic_legacy WHERE kind=? AND original=?').get(kind,row.id)
+      if(prior){
+        check(JSON.stringify(current(db,prior))===prior.expected,'STALE')
+        const base=JSON.parse(prior.baseline)
+        check(base.sid===row.sid && base.mid===row.mid,'STALE')
+        mapped.push({...info,status:base.status,at:base.at,target:prior.target,
+          reference:{resource:kind,revision:prior.token,part:row.id,label:kind}})
         continue
       }
       const token=randomUUID(),body=JSON.stringify(row)

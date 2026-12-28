@@ -237,3 +237,21 @@ test('尚未评价的回答也可独立指向，没有基线就不能首次撤�
     assert.equal(sql(f.path,db=>db.prepare("SELECT verdict FROM message_feedback WHERE message_id='reply'").get()),undefined)
   }finally{await api.close()}
 })
+
+test('教学会话只读到本次绑定，代次变化后旧教学入口失效',async t=>{
+  const f=await fixture(t)
+  f.upgrade()
+  const teach=f.teaching()
+  assert.deepEqual(teach.catalog('wrong').mapped,[])
+  const rows=teach.catalog('s').mapped
+  assert.equal(rows.length,2)
+  assert.equal(rows.find(r=>r.kind==='line').parts[0].result,'配方')
+  assert.deepEqual(teach.catalog('s').mapped.map(r=>r.reference),rows.map(r=>r.reference))
+  const store=f.openStore()
+  const api=openCore({...identity,store})
+  try{
+    store.reset()
+    assert.throws(()=>teach.catalog('s'),{code:'RESET'})
+  }finally{await api.close()}
+  f.verifySource()
+})

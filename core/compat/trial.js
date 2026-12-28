@@ -48,12 +48,12 @@ async function copy(source,target){
   try{verify(out);return layout(out)}finally{out.close()}
 }
 
-function exclusive(path,fn){
+function exclusive(path,fn,upgrade=true){
   const db=new DatabaseSync(path)
   try{
-    db.exec('PRAGMA foreign_keys=ON;BEGIN EXCLUSIVE')
+    db.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=2000;'+(upgrade?'BEGIN EXCLUSIVE':'BEGIN IMMEDIATE'))
     const result=fn(db)
-    verify(db)
+    if(upgrade)verify(db)
     db.exec('COMMIT')
     return result
   }catch(error){
@@ -76,8 +76,14 @@ export async function prepareTrial({source,directory,owner,space}){
     return exclusive(path,db=>{
       check(layout(db)===6,'VERSION')
       install(db,7,space,owner)
-      db.exec('CREATE TABLE ic_trial(run TEXT PRIMARY KEY,erased INTEGER NOT NULL DEFAULT 0) STRICT')
+      db.exec('CREATE TABLE ic_trial(run TEXT PRIMARY KEY,erased INTEGER NOT NULL DEFAULT 0,edited INTEGER NOT NULL DEFAULT 0) STRICT')
       db.prepare('INSERT INTO ic_trial(run) VALUES(?)').run(run)
+      // A teaching-only change also rules out automatic rollback, even if no
+      // new Core fact was recorded. Keep its provenance in the original tables.
+      for(const table of tables)for(const op of ['INSERT','UPDATE','DELETE']){
+        db.exec(`CREATE TRIGGER trial_${table}_${op} AFTER ${op} ON ${table}
+          BEGIN UPDATE ic_trial SET edited=1 WHERE edited=0; END`)
+      }
       const report=mapLegacy(db)
       if(verifyMapping)check(verifyMapping(structuredClone(report))===true,'REVIEW')
       verify(db)
@@ -110,7 +116,7 @@ export async function prepareTrial({source,directory,owner,space}){
       try{
         checkTrial(db)
         const changed=db.prepare('SELECT count(*) n FROM ic_log').get().n
-        if(changed || db.prepare('SELECT erased FROM ic_trial').get().erased){
+        if(changed || db.prepare('SELECT erased OR edited AS dirty FROM ic_trial').get().dirty){
           return {mode:'review-only',preserved,changed}
         }
       }finally{db.close()}
@@ -119,5 +125,25 @@ export async function prepareTrial({source,directory,owner,space}){
     check(await copy(base,restored)===6,'VERSION')
     return {mode:'restored-copy',preserved,restored}
   }
-  return {root,path,base,upgrade,openStore,recover}
+  function teaching(){
+    const db=new DatabaseSync(path,{readOnly:true})
+    let epoch
+    try{
+      checkTrial(db)
+      epoch=db.prepare('SELECT epoch FROM ic_space').get().epoch
+    }finally{db.close()}
+    function validate(conn){
+      checkTrial(conn)
+      const meta=conn.prepare('SELECT * FROM ic_space').get()
+      check(meta.epoch===epoch && meta.space===space && meta.owner===owner,'RESET')
+      check(conn.prepare('SELECT erased FROM ic_trial').get().erased===0,'RESET')
+      return true
+    }
+    function catalog(session){
+      check(typeof session==='string' && session.trim())
+      return exclusive(path,conn=>{validate(conn);return mapLegacy(conn,session)},false)
+    }
+    return Object.freeze({path,validate,catalog})
+  }
+  return {root,path,base,upgrade,openStore,recover,teaching}
 }
