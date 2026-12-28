@@ -8,6 +8,18 @@ const raw={kind:'experience',text:'黎曼猜想如何证明？',links:[]}
 const where=target=>({target,aspect:null,axis:'endorse'})
 const rejected=(result,error)=>assert.deepEqual(result,{v:version,ok:false,error})
 
+test('发票只接受普通权限数组，拒绝二次读取变更及访问器，原授权保持有效',async t=>{
+  const {api,bind}=await scene(t)
+  const reader=await bind('panel','reader')
+  let calls=0
+  const allowed=['read']
+  Object.defineProperty(allowed,0,{get(){return ++calls===1?'read':'judge'}})
+  await assert.rejects(api.issue({...reader.grant,allowed}),{code:'INVALID'})
+  assert.equal(calls,0)
+  rejected(await reader.send('say',raw,'x'),'DENIED')
+  assert.deepEqual((await reader.view()).items,[])
+})
+
 test('同文同题说三次，转发同一段原话与重试同一次命令分别处理',async t=>{
   const {me,bind}=await scene(t)
   const a=await bind('a','owner','me',{originAuthority:'dsh'})

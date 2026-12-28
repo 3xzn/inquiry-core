@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {Fault, requireThat as check, isKey, text, version, rights, tuple, validate, writes} from '../domain/schema.js'
+import {Fault, requireThat as check, isKey, text, version, rights, tuple, validate, writes, copyJSON} from '../domain/schema.js'
 import {decide,query} from '../domain/commands.js'
 import {planBatch} from '../domain/batch.js'
 import {chunks} from './chunks.js'
@@ -14,10 +14,11 @@ function grantFor(space,owner,input) {
   check(input.space === undefined || input.space === space,'DENIED')
   check([actor,via,writer].every(isKey) && text(binding,256) && Array.isArray(allowed))
   check(rights.has(role) && (role !== 'owner' || actor === owner),'DENIED')
-  check(Array.from(allowed).every(op=>rights.get(role).includes(op)),'DENIED')
+  const permissions=copyJSON(allowed)
+  check(permissions.every(op=>rights.get(role).includes(op)),'DENIED')
   if (originAuthority !== undefined) check(isKey(originAuthority) && role === 'owner','DENIED')
   const group=tuple(space,actor,role,via,writer,binding)
-  return {space,actor,role,via,writer,binding,originAuthority,allowed:[...allowed],group,ticket:randomUUID()}
+  return {space,actor,role,via,writer,binding,originAuthority,allowed:permissions,group,ticket:randomUUID()}
 }
 
 export function openCore({space,owner,store=memoryStore(),clock=Date.now,newId=randomUUID}) {

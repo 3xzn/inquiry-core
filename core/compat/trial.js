@@ -1,8 +1,8 @@
 // Offline rehearsal only. The source is opened read-only, and is never upgraded.
 import {DatabaseSync,backup} from 'node:sqlite'
-import {openSync,closeSync,mkdtempSync} from 'node:fs'
+import {openSync,closeSync,mkdtempSync,readSync,statSync,lstatSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
 import {join,isAbsolute} from 'node:path'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,createHash} from 'node:crypto'
 import {requireThat as check,isKey} from '../domain/schema.js'
 import {install} from '../sqlite/layout.js'
 import {connectStorage} from '../sqlite/store.js'
@@ -62,6 +62,18 @@ function exclusive(path,fn,upgrade=true){
   }finally{db.close()}
 }
 
+// Only for closed, offline v6 copies. Never hash a live source without its WAL.
+function fingerprint(path){
+  check(!statSync(path+'-wal',{throwIfNoEntry:false})?.size,'REVIEW')
+  const hash=createHash('sha256'),buf=Buffer.alloc(128*1024)
+  const fd=openSync(path,'r')
+  try{
+    let n
+    while((n=readSync(fd,buf))>0)hash.update(buf.subarray(0,n))
+    return hash.digest('hex')
+  }finally{closeSync(fd)}
+}
+
 export async function prepareTrial({source,directory,owner,space}){
   check(isAbsolute(source)&&isAbsolute(directory)&&isKey(owner)&&isKey(space))
   const root=mkdtempSync(join(directory,'ic-trial-'))
@@ -69,18 +81,36 @@ export async function prepareTrial({source,directory,owner,space}){
   check(await copy(source,base)===6,'VERSION')
   check(await copy(base,path)===6,'VERSION')
   const run=randomUUID()
+  writeFileSync(join(root,'trial.id'),JSON.stringify([run,owner,space]),{flag:'wx'})
+  return resumeTrial({root,owner,space,run,backupHash:fingerprint(base),initialHash:fingerprint(path)})
+}
+
+// The installer keeps this descriptor outside the trial directory. Never
+// accept a path, identity or digest supplied by a model or a web request.
+export function resumeTrial({root,owner,space,run,backupHash,initialHash}){
+  check(isAbsolute(root)&&[owner,space,run].every(isKey))
+  check([backupHash,initialHash].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)))
+  const descriptor=Object.freeze({root,owner,space,run,backupHash,initialHash})
+  const base=join(root,'backup.db'),path=join(root,'learn.db')
+  check(readFileSync(join(root,'trial.id'),'utf8')===JSON.stringify([run,owner,space]),'DENIED')
+  function checkBase(){check(fingerprint(base)===backupHash,'REVIEW')}
   function checkTrial(db){
     check(layout(db)===7 && db.prepare('SELECT 1 FROM ic_trial WHERE run=?').get(run),'VERSION')
+    check(db.prepare('SELECT 1 FROM ic_space WHERE owner=? AND space=?').get(owner,space),'DENIED')
   }
   function upgrade({verifyMapping}={}){
+    checkBase()
+    const file=lstatSync(path)
+    check(file.isFile()&&file.nlink===1,'REVIEW')
     return exclusive(path,db=>{
       check(layout(db)===6,'VERSION')
+      check(fingerprint(path)===initialHash,'REVIEW')
       install(db,7,space,owner)
       db.exec('CREATE TABLE ic_trial(run TEXT PRIMARY KEY,erased INTEGER NOT NULL DEFAULT 0,edited INTEGER NOT NULL DEFAULT 0) STRICT')
       db.prepare('INSERT INTO ic_trial(run) VALUES(?)').run(run)
       // A teaching-only change also rules out automatic rollback, even if no
       // new Core fact was recorded. Keep its provenance in the original tables.
-      for(const table of tables)for(const op of ['INSERT','UPDATE','DELETE']){
+      for(const table of [...tables,'ic_access'])for(const op of ['INSERT','UPDATE','DELETE']){
         db.exec(`CREATE TRIGGER trial_${table}_${op} AFTER ${op} ON ${table}
           BEGIN UPDATE ic_trial SET edited=1 WHERE edited=0; END`)
       }
@@ -120,9 +150,14 @@ export async function prepareTrial({source,directory,owner,space}){
           return {mode:'review-only',preserved,changed}
         }
       }finally{db.close()}
+    }else if(fingerprint(path)!==initialHash){
+      return {mode:'review-only',preserved,changed:0}
     }
-    const restored=join(dir,'learn.db')
-    check(await copy(base,restored)===6,'VERSION')
+    checkBase()
+    const restored=join(dir,'learn.db'),pending=join(dir,'pending.db')
+    check(await copy(base,pending)===6,'VERSION')
+    check(fingerprint(pending)===initialHash,'REVIEW')
+    renameSync(pending,restored)
     return {mode:'restored-copy',preserved,restored}
   }
   function teaching(){
@@ -145,5 +180,5 @@ export async function prepareTrial({source,directory,owner,space}){
     }
     return Object.freeze({path,validate,catalog})
   }
-  return {root,path,base,upgrade,openStore,recover,teaching}
+  return {root,path,base,descriptor,upgrade,openStore,recover,teaching}
 }

@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
-import {join,isAbsolute} from 'node:path'
+import {join,isAbsolute,dirname} from 'node:path'
 import {tmpdir} from 'node:os'
 import {pathToFileURL} from 'node:url'
 import {DatabaseSync} from 'node:sqlite'
 import {openCore,snapshot} from 'inquiry-core'
-import {openGraph,prepareTrial} from 'inquiry-core/compat/trial'
+import {openGraph,prepareTrial,resumeTrial} from 'inquiry-core/compat/trial'
+import {spawnSync} from 'node:child_process'
 import {command,ok} from '../test/scene.mjs'
 
 const dir=process.env.INQUIRY_PLUGIN_DIR
@@ -20,7 +21,7 @@ function sql(path,fn){
   const db=new DatabaseSync(path)
   try{return fn(db)}finally{db.close()}
 }
-async function fixture(t,initial){
+async function fixture(t,initial,seed){
   const directory=mkdtempSync(join(tmpdir(),'ic-copy-'))
   t.after(()=>rmSync(directory,{recursive:true,force:true,maxRetries:4}))
   const m=openMemory({homeDir:directory}),source=m.dbPath
@@ -38,6 +39,7 @@ async function fixture(t,initial){
     m.setMessageFeedback('s','reply','accepted')
     m.setMessageFeedback('s','unbound','rejected')
   }finally{m.close()}
+  if(seed)sql(source,db=>seed(db,question))
   const before=readFileSync(source)
   const trial=await prepareTrial({source,directory,...identity})
   return {...trial,question,source,line,verifySource:()=>assert.deepEqual(readFileSync(source),before)}
@@ -46,6 +48,57 @@ function view(path){
   const r=openGraph(path,readGraph)
   try{return {graph:r.graph({detail:'full'}),atlas:collect(r.graph,{})}}finally{r.close()}
 }
+
+test('迁移事务中进程退出，重启后重试，跨演练和错身份拒绝，旧插件可读恢复库',async t=>{
+  const f=await fixture(t)
+  const saved=JSON.stringify(f.descriptor)
+  const child=spawnSync(process.execPath,['--input-type=module','-e',`
+    import {resumeTrial} from '${new URL('../core/compat/trial.js',import.meta.url)}'
+    resumeTrial(JSON.parse(process.env.TRIAL)).upgrade({verifyMapping(){process.exit(73)}})
+  `],{env:{...process.env,TRIAL:saved},timeout:15000})
+  assert.equal(child.status,73,String(child.stderr))
+  const resumed=resumeTrial(JSON.parse(saved))
+  assert.equal(resumed.upgrade().mapped.length,2)
+  assert.throws(()=>resumeTrial({...f.descriptor,run:'other'}).openStore(),{code:'DENIED'})
+  assert.throws(()=>resumeTrial({...f.descriptor,owner:'other'}).teaching(),{code:'DENIED'})
+  const {restored}=await resumeTrial(JSON.parse(saved)).recover()
+  const old=openMemory({homeDir:dirname(restored)})
+  try{
+    assert.equal(old.dbPath,restored)
+    assert.ok(old.feedbackDigest('s','reply'))
+  }finally{old.close()}
+  assert.deepEqual(view(restored),view(f.source))
+  f.verifySource()
+})
+
+test('结构完好的备份被改写也拒绝恢复，未升级副本偏离时只保全',async t=>{
+  const f=await fixture(t)
+  sql(f.path,db=>db.exec("DELETE FROM message_feedback"))
+  assert.throws(()=>f.upgrade(),{code:'REVIEW'})
+  const recovery=await f.recover()
+  assert.equal(recovery.mode,'review-only')
+  assert.equal(sql(recovery.preserved,db=>db.prepare('SELECT count(*) n FROM message_feedback').get().n),0)
+  const g=await fixture(t)
+  g.upgrade()
+  sql(g.base,db=>db.exec("DELETE FROM message_feedback"))
+  await assert.rejects(g.recover(),{code:'REVIEW'})
+  f.verifySource()
+  g.verifySource()
+})
+
+test('仅发票并撤销也禁止自动回退，重启保留授权变化',async t=>{
+  const f=await fixture(t)
+  f.upgrade()
+  const api=openCore({...identity,store:f.openStore()})
+  try{
+    const ticket=await api.issue({role:'reader',actor:'reader',via:'test',writer:'test',allowed:['read']})
+    await api.revoke(ticket)
+  }finally{await api.close()}
+  const recovery=await resumeTrial(f.descriptor).recover()
+  assert.equal(recovery.mode,'review-only')
+  assert.equal(recovery.changed,0)
+  assert.equal(recovery.restored,undefined)
+})
 
 test('迁移中止整笔回滚，重试保留图和 Atlas，恢复到独立 v6 副本，未知版本拒绝',async t=>{
   const f=await fixture(t)
@@ -92,6 +145,30 @@ async function mounted(t,f){
   const judge=(kind,axis,value,key,prev=null,aspect=null)=>person(command('judge',{target:targets[kind],aspect,axis,value,prev},key))
   return {store,api,person,judge,targets}
 }
+
+test('换进程接续凭据重开后历史、反向引用、当前判断与回执一致',async t=>{
+  const f=await fixture(t)
+  const {api,person,judge,targets}=await mounted(t,f)
+  let before,id
+  try{
+    id=ok(await judge('line','understand','no','vote')).id
+    before=await snapshot(person)
+  }finally{await api.close()}
+  const trial=resumeTrial(JSON.parse(JSON.stringify(f.descriptor)))
+  const next=openCore({...identity,store:trial.openStore()})
+  try{
+    const ticket=await next.issue({actor:'me',role:'owner',via:'host',writer:'a',allowed:['read','judge']})
+    const port=await next.connect(ticket)
+    const args={target:targets.line,aspect:null,axis:'understand',value:'no',prev:null}
+    assert.equal(ok(await port(command('judge',args,'vote'))).id,id)
+    assert.deepEqual(await snapshot(port),before)
+    assert.deepEqual((await next.references(ticket,targets.line,{after:null,through:null,limit:10})).ids,[id])
+    assert.deepEqual((await next.find(ticket,{actor:'me'},{after:0,through:null,limit:10})).items.map(e=>e.id),[id])
+  }finally{await next.close()}
+  const {preserved}=await trial.recover()
+  assert.deepEqual(view(preserved),view(f.path))
+  f.verifySource()
+})
 
 test('旧值不冒充本人点击，兼容派生和回执同成同败，清空不复活基线，新增后禁降级',async t=>{
   const f=await fixture(t)
@@ -240,8 +317,7 @@ test('第一次就撤回迁入的判断，不伪造一次历史点击，不跨�
 })
 
 test('重构出来的提问保留在旧图，不进入本人发问的兼容写回路径',async t=>{
-  const f=await fixture(t)
-  sql(f.path,db=>db.prepare("UPDATE events SET source_kind='reconstructed' WHERE id=?").run(f.question))
+  const f=await fixture(t,undefined,(db,id)=>db.prepare("UPDATE events SET source_kind='reconstructed' WHERE id=?").run(id))
   const report=f.upgrade()
   assert.ok(report.unresolved.some(row=>row.id===f.line))
   assert.ok(!report.mapped.some(row=>row.id===f.line))
@@ -249,8 +325,7 @@ test('重构出来的提问保留在旧图，不进入本人发问的兼容写�
 })
 
 test('尚未评价的回答也可独立指向，没有基线就不能首次撤回',async t=>{
-  const f=await fixture(t)
-  sql(f.path,db=>db.exec("DELETE FROM message_feedback WHERE message_id='reply'"))
+  const f=await fixture(t,undefined,db=>db.exec("DELETE FROM message_feedback WHERE message_id='reply'"))
   const {api,judge,person,targets}=await mounted(t,f)
   try{
     assert.ok(targets.message)
