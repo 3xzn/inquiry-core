@@ -11,8 +11,12 @@ export function filteredPage(db,filter,after,through,count){
   for(const [key,expr] of Object.entries(expressions)){
     if(!Object.hasOwn(filter,key))continue
     const op=key==='since'?'>=':key==='until'?'<':'='
-    where.push(expr+op+'?')
-    params.push(filter[key])
+    // Use the same JSON decoding on both sides. Binding a JS string directly
+    // replaces lone UTF-16 surrogates with U+FFFD and can select another source.
+    const value=filter[key]
+    const encoded=typeof value==='string'
+    where.push(expr+op+(encoded?"json_extract(?,'$')":'?'))
+    params.push(encoded?JSON.stringify(value):value)
   }
   return db.prepare('SELECT body FROM ic_log WHERE '+where.join(' AND ')+' ORDER BY seq LIMIT ?')
     .all(...params,count).map(row=>JSON.parse(row.body))

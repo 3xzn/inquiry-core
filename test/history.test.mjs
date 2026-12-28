@@ -32,6 +32,25 @@ test('作者、入口、写端、原件与本人原话分开筛选，提交时�
   await assert.rejects(find({}),{code:'RESET'})
 })
 
+test('来源和版本精确匹配，残缺 UTF-16 不与替换字符或其他标识混同',async t=>{
+  const {api,me,bind,source}=await scene(t)
+  const chat=await bind('desk2','owner','me',{originAuthority:'host'})
+  const names=['x\ud800','x\ud801','x\udc00','x\ufffd','x\u0000a','x\u0000b','x\\ud800','文献😀']
+  const cases=[]
+  for(const name of names){
+    const p=await source.write('pin',{resource:name,revision:name,part:'1',label:'文献'})
+    const s=await chat.write('say',{kind:'experience',text:'原话',links:[],
+      origin:{authority:'host',source:name,revision:name,part:'1'}})
+    cases.push([name,p,s])
+  }
+  const ids=async filter=>(await api.find(me.ticket,filter,page)).items.map(e=>e.id)
+  for(const [name,p,s] of cases){
+    assert.deepEqual(await ids({resource:name}),[p])
+    assert.deepEqual(await ids({source:name}),[s])
+    assert.deepEqual(await ids({revision:name}),[p,s])
+  }
+})
+
 test('固定上界沿引用双向限深，重复端点和共同根据去重，超量明示',async t=>{
   const {me,api}=await scene(t)
   const a=await me.say('attempt','同一份根据')
