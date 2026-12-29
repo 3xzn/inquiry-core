@@ -1,57 +1,61 @@
-![问学内核 · Inquiry Core](docs/inquiry-core.svg)
+<p align="center">
+  <a href="README.zh-CN.md"><strong>简体中文</strong></a>　 · 　<a href="README.md">English</a>
+</p>
 
-# Inquiry Core · 换了问法，怎样接着上次的思路往下走？
+![Inquiry Core](docs/inquiry-core.svg)
 
-**探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式。**
+# Inquiry Core · How do you pick up where you left off?
 
-Inquiry Core 是[问学](https://github.com/3xzn/dsh-inquiry/blob/main/README.zh-CN.md)的本地数据内核，专为问答与理解过程设计。它把问题、原件、解释和你自己的判断联系起来，保留每次修订的来路。几个月后，哪怕换了工具或老师，你仍能查到**当时在追究什么，凭什么接受了哪一步，还有哪一问悬着**。
+**An experiment in open-ended, personal learning across disciplines, with the learner free to choose the direction, the method and the point of arrival.**
+
+Inquiry Core is the local database behind [Inquiry](https://github.com/3xzn/dsh-inquiry). It connects questions, source material, explanations and your own judgments, keeping a history of what changed and why. Months later, even if you’ve switched tools or teachers, you can still find **what you were trying to work out, why you accepted a particular step and which questions remain open**.
 
 [![Core 0.6.0-dev.7](https://img.shields.io/badge/core-0.6.0--dev.7-126555)](package.json)
-[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-126555)](#快速开始)
+[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-126555)](#quick-start)
 [![License MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-354b49)](LICENSE)
 
-[一份解释，两种追问](#一份解释两种追问) · [快速开始](#快速开始) · [接入本地应用](#接入本地应用) · [设计与验证](#设计与验证) · [许可](#许可)
+[One explanation, two questions](#one-explanation-two-questions) · [Quick start](#quick-start) · [Local integration](#local-integration) · [Design and testing](#design-and-testing) · [License](#license)
 
-想直接和 AI 一起学，可以安装[问学插件](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0)。插件提供求索模式和学习视图，安装包已包含内核运行时。开发自己的阅读或教学工具，可以从下面的独立示例开始。
+To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0). It includes a learning mode, a learning view and the Core runtime. If you’re building a reading or teaching tool, try the standalone example below.
 
-## 一份解释，两种追问
+## One explanation, two questions
 
-读到小说结尾，你问了两个问题。人物为什么离开？哪句话交代了他离开的时间？老师只引了最后一句，用它同时解释时间和动机。
+You reach the end of a novel with two questions. Why did the character leave? Which sentence tells us when he left? Your teacher quotes the last sentence to explain both the timing and the motive.
 
-你说，**「我明白你是怎么读的。时间我想通了，可只凭这一句，怎么知道他为什么走？」**
+**“I see how you read it. I’ve worked out when he left. But how can you tell why he left from that sentence alone?”**
 
-如果只留一个「已理解」的勾，下次再读，老师该跳过哪一问？问学把这句话里的几件事分别记下来。
+If all you save is a check mark next to “understood,” which question can your teacher skip next time? Inquiry records each part of your reply separately.
 
-| 你说的话 | 这次判断指向什么 | 下次可以查到什么 |
+| What you said | What it concerns | What you can recover later |
 | --- | --- | --- |
-| 我明白你是怎么读的 | 对整份解释的理解 | 从任一问题都能找回同一份解释 |
-| 时间我想通了 | 你自己报告解开的那一问 | 动机仍可继续追问 |
-| 只凭这一句？ | 对老师选取依据的异议 | 你反对的是只选结尾一句，仍然看懂了解释 |
+| I see how you read it. | Your understanding of the explanation | Either question leads back to the same explanation. |
+| I’ve worked out when he left. | The question you say you’ve resolved | The question of motive remains open. |
+| From that sentence alone? | Your objection to the choice of evidence | You understood the reading and questioned whether the last sentence was enough to support it. |
 
-老师据此建议你先重读上文。后来你撤回了对选据的异议。内核会把依赖这条异议的建议标为**需要复核**，保留你先前的理解和表态。下一次，老师可以先问你对动机有了什么新看法。
+Your teacher suggests rereading the preceding passage because of your objection. Later, you withdraw the objection. Core flags the suggestion **for review** and preserves your earlier judgments. Next time, your teacher can start by asking what you now think about the character’s motives.
 
-> 谁，在什么追究或活动中，把什么当作什么，凭什么，又到哪里为止？
+> Who takes what to be what, in the course of which inquiry or activity, on what grounds, and how far does that judgment hold?
 
-这一问贯穿[设计稿](design/README.md)。在代码里，可以沿着一份解释回查它回应的问题，也可以反过来查，哪些建议有赖于你后来改过的判断。
+This question runs through the [design notes](design/README.md). In code, you can trace an explanation back to the questions it addresses or follow a judgment forward to see which suggestions depend on it.
 
-## 快速开始
+## Quick start
 
-使用 **Node.js 24 或更高版本**，在仓库根目录运行[上面的阅读示例](examples/second-reader.mjs)。示例只用内置模块和内存中的合成记录，无需安装插件或连接模型。
+With **Node.js 24 or later**, run the [reading example](examples/second-reader.mjs) from the repository root. It uses built-in modules and synthetic records in memory. No plugin or model connection is required.
 
 ```sh
 node examples/second-reader.mjs
 ```
 
-最后两行对照撤回前后的状态。这里的「清空」只针对选据这项判断。
+The example prints in Chinese. Its last two lines show what changes when you withdraw only the objection to the choice of evidence.
 
-```text
-清空之前 理解解读 true 反对选据 true 建议需复核 false
-清空之后 理解解读 true 反对选据 false 建议需复核 true
-```
+| State | Understands the explanation | Objects to the evidence selected | Suggestion needs review |
+| --- | --- | --- | --- |
+| Before | true | true | false |
+| After | true | false | true |
 
-### 写下第一个问题
+### Record your first question
 
-把下面的代码保存为仓库根目录下的 `demo.mjs`，运行 `node demo.mjs`。这里通过包名引用仓库自身，内核尚未作为独立 npm 包发布。
+Save this as `demo.mjs` in the repository root and run `node demo.mjs`. The import resolves to this repository’s own package. Inquiry Core is not published separately on npm.
 
 ```js
 import { openCore, snapshot, version } from 'inquiry-core'
@@ -65,7 +69,7 @@ try {
   const port = await api.connect(ticket)
   const reply = await port({
     v: version, op: 'say', key: 'question.1',
-    args: { kind: 'question', text: '人物为什么离开？', links: [] }
+    args: { kind: 'question', text: 'Why did the character leave?', links: [] }
   })
   if (!reply.ok) throw new Error(reply.error)
   const view = await snapshot(port)
@@ -75,13 +79,13 @@ try {
 }
 ```
 
-每次新操作都分配新 `key`。如果写入后没收到结果，用原命令和原 `key` 重试。同一句话隔天再问，仍然可以是一次新的追问。
+Give each new operation a fresh `key`. If you never receive a reply, retry the original command with the same key. Asking the same question again tomorrow can be a new operation.
 
-## 接入本地应用
+## Local integration
 
-### 保存到 SQLite
+### Persist records in SQLite
 
-上例的内存记录随实例关闭而消失。要在重启后接着读，用下面的函数替换创建实例的步骤。传入本机绝对路径，首次用 `create`，以后用 `existing`。
+Closing the in-memory instance discards its records. To resume after a restart, save the following helper as `study.mjs` alongside `demo.mjs`.
 
 ```js
 import { openCore } from 'inquiry-core'
@@ -95,37 +99,41 @@ export function connectStudy(path, mode) {
 }
 ```
 
-`create` 拒绝覆盖文件，`existing` 要求路径指向已有的独立内核库。多个进程可各自打开连接，使用相同的 `space` 和 `owner`。每个独立分配操作编号的入口使用自己的 `writer`。
+In `demo.mjs`, import `connectStudy` from `./study.mjs` and replace the call to `openCore` with `await connectStudy(path, mode)`. Supply an absolute local path. Use `create` the first time and `existing` thereafter.
 
-### 身份与权限
+`create` refuses to overwrite a file. `existing` requires an existing standalone Core database. Multiple processes can open separate connections with the same `space` and `owner`. Give each client that allocates its own operation keys a distinct `writer`.
 
-可信宿主核实操作者身份，调用 `issue` 签发限定操作的票据，再通过 `connect` 取得端口。模型自报的身份不能作为授权依据。管理接口和数据库文件应留在可信宿主内。关闭持久库连接会保留授权，撤权需显式调用 `revoke`。
+### Identity and permissions
 
-### 按问题查回记录
+The trusted host verifies the caller’s identity, calls `issue` to grant specific operations and uses `connect` to obtain a port. Never grant access based on a model’s claim about its identity. Keep the management API and database file inside the trusted host. Grants survive closing a persistent database connection. Call `revoke` to withdraw access.
 
-| 想做的事 | 从哪里入手 |
+### Follow a question through the records
+
+| Task | Where to start |
 | --- | --- |
-| 找回一问之下的全部解释 | 对 `snapshot(port)` 返回的快照调用 `explanationsFor(view, questionId)`，按编号对照 `view.statements` 查看待复核项 |
-| 只看几个对象的当前状态 | [按编号读取](docs/局部读取验收.md) · [历史筛选与限深回查](docs/历史查询.md) |
-| 查谁引用了某条依据，追踪后续变化 | [反向引用分页与增量复核](docs/引用与增量验收.md) |
-| 一次写入多条相互引用的记录 | [批量写入、回滚与重试](docs/批量写入.md) |
+| Find all explanations for a question | Get a view with `await snapshot(port)`, call `explanationsFor(view, questionId)` and match IDs in `view.statements` to check what needs review. |
+| Inspect a few records | [Read by ID](docs/局部读取验收.md) · [Filter history and limit traversal depth](docs/历史查询.md) |
+| Find references to a source and track changes | [Reverse references and incremental review](docs/引用与增量验收.md) |
+| Write related records together | [Batch writes, rollback and retries](docs/批量写入.md) |
 
-### 问学插件已有的学习库
+### Existing Inquiry plugin libraries
 
-问学 2.0.0 通过 `inquiry-core/compat/live` 接入内核。插件新库采用 **SQLite 库结构 v7**，学习记录仍遵循[协议 0.6](design/协议.md)。两者独立演进。
+Inquiry 2.0.0 uses `inquiry-core/compat/live`. New plugin libraries use **SQLite schema v7**. Learning records follow [protocol 0.6](design/协议.md). The schema and protocol evolve independently.
 
-**请勿用独立建库示例打开或升级插件库。** 插件启动时不会自动升级 v6。先备份，再按[插件迁移与恢复说明](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md)在离线副本上迁移和核验。v7 已有新写入时，回退前需保全新记录。
+**Do not use the standalone example to open or upgrade a plugin library.** The plugin leaves v6 libraries untouched at startup. Make a backup, then follow the [migration and recovery guide](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) to migrate and verify an offline copy. Preserve any new writes to v7 before rolling back.
 
-## 设计与验证
+## Design and testing
 
-- [设计总览](design/README.md)和[验收题](design/验收.md)说明哪些区别需要保留。[记录协议](design/协议.md)和[工程方案](design/工程.md)给出实现约束。
-- [规模测试](docs/规模改造验收.md)记录合成数据下的并发写入和抽样读取。[正式入口验收](docs/正式入口验收.md)记录本机 HTTP 反馈延迟，未计模型推理、外网和手机渲染。
-- [学术问题库试验](docs/规模复审与问题库试验.md)展示如何追溯出处、异议和修订。当前内核面向本机使用，尚未提供跨库同步服务。
+The linked design documents and test reports are in Chinese.
 
-在仓库根目录运行 `node --test test/*.test.mjs` 验证独立内核。宿主集成测试另见 [integration](integration/) 和[复跑说明](docs/第二三阶段验收.md)。
+- The [design overview](design/README.md) and [acceptance scenarios](design/验收.md) explain which distinctions Core preserves. The [record protocol](design/协议.md) and [engineering plan](design/工程.md) describe the implementation constraints.
+- [Scale tests](docs/规模改造验收.md) cover concurrent writes and sampled reads on synthetic data. [Host integration tests](docs/正式入口验收.md) measure local HTTP feedback latency, excluding model inference, external network traffic and mobile rendering.
+- The [academic question bank experiment](docs/规模复审与问题库试验.md) traces sources, objections and revisions. Core runs locally and currently provides no synchronization service between libraries.
 
-## 许可
+Run `node --test test/*.test.mjs` from the repository root to test the standalone core. For host integration tests, see [integration](integration/) and the [test instructions](docs/第二三阶段验收.md).
 
-本仓库采用 [MIT + No Capture 1.1](LICENSE)（[MITNC-1.1](https://github.com/the-shop/mitnc/tree/v1.1)）。许可允许符合条件的使用者商用、修改和再分发，排除范围及具体条件见许可全文。
+## License
 
-[问学插件 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) 已分发的 `runtime-core` 副本沿用该版本随附的 MIT 许可。
+This repository uses [MIT + No Capture 1.1](LICENSE) ([MITNC-1.1](https://github.com/the-shop/mitnc/tree/v1.1)). The license permits commercial use, modification and redistribution for eligible users. See the full text for exclusions and conditions.
+
+Copies of `runtime-core` already distributed with [Inquiry 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) retain the MIT license included in that release.
