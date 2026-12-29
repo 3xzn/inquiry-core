@@ -133,3 +133,5 @@ export function connectStudy(path, mode) {
 本仓库采用 [MIT + No Capture 1.1](LICENSE)（[MITNC-1.1](https://github.com/the-shop/mitnc/tree/v1.1)）。许可允许符合条件的使用者商用、修改和再分发，排除范围及具体条件见许可全文。
 
 [问学插件 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) 已分发的 `runtime-core` 副本沿用该版本随附的 MIT 许可。
+
+问学插件 2.0.1 随包提供的内核运行时采用 MITNC-1.1。

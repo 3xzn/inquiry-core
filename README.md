@@ -137,3 +137,5 @@ Run `node --test test/*.test.mjs` from the repository root to test the standalon
 This repository uses [MIT + No Capture 1.1](LICENSE) ([MITNC-1.1](https://github.com/the-shop/mitnc/tree/v1.1)). The license permits commercial use, modification and redistribution for eligible users. See the full text for exclusions and conditions.
 
 Copies of `runtime-core` already distributed with [Inquiry 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) retain the MIT license included in that release.
+
+Inquiry 2.0.1 bundles this runtime under MITNC-1.1.
