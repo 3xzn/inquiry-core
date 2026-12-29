@@ -12,11 +12,11 @@ Inquiry Core 是[问学](https://github.com/3xzn/dsh-inquiry/blob/main/README.zh
 
 [![Core 0.6.0-dev.7](https://img.shields.io/badge/core-0.6.0--dev.7-126555)](package.json)
 [![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-126555)](#快速开始)
-[![License MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-354b49)](LICENSE)
+[![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-354b49)](LICENSE)
 
 [一份解释，两种追问](#一份解释两种追问) · [快速开始](#快速开始) · [接入本地应用](#接入本地应用) · [设计与验证](#设计与验证) · [许可](#许可)
 
-想直接和 AI 一起学，可以安装[问学插件](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0)。插件提供求索模式和学习视图，安装包已包含内核运行时。开发自己的阅读或教学工具，可以从下面的独立示例开始。
+想直接和 AI 一起学，可以安装[问学插件](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.2)。插件提供求索模式和学习视图，安装包已包含内核运行时。开发自己的阅读或教学工具，可以从下面的独立示例开始。
 
 ## 一份解释，两种追问
 
@@ -116,7 +116,7 @@ export function connectStudy(path, mode) {
 
 ### 问学插件已有的学习库
 
-问学 2.0.0 通过 `inquiry-core/compat/live` 接入内核。插件新库采用 **SQLite 库结构 v7**，学习记录仍遵循[协议 0.6](design/协议.md)。两者独立演进。
+问学 2.0.2 通过 `inquiry-core/compat/live` 接入内核。插件新库采用 **SQLite 库结构 v7**，学习记录仍遵循[协议 0.6](design/协议.md)。两者独立演进。
 
 **请勿用独立建库示例打开或升级插件库。** 插件启动时不会自动升级 v6。先备份，再按[插件迁移与恢复说明](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md)在离线副本上迁移和核验。v7 已有新写入时，回退前需保全新记录。
 
@@ -130,8 +130,8 @@ export function connectStudy(path, mode) {
 
 ## 许可
 
-本仓库采用 [MIT + No Capture 1.1](LICENSE)（[MITNC-1.1](https://github.com/the-shop/mitnc/tree/v1.1)）。许可允许符合条件的使用者商用、修改和再分发，排除范围及具体条件见许可全文。
+版权所有 (c) 2026 3xzn。
 
-[问学插件 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) 已分发的 `runtime-core` 副本沿用该版本随附的 MIT 许可。
+本仓库采用 [Apache License 2.0](LICENSE)。问学 2.0.2 起随插件分发的内核运行时采用同一许可。此前已按 MITNC-1.1 分发的源码修订，对这些副本仍适用原许可。
 
-问学插件 2.0.1 随包提供的内核运行时采用 MITNC-1.1。
+[问学插件 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) 已分发的 `runtime-core` 副本沿用该版本随附的 MIT 许可。问学插件 2.0.1 随包提供的内核运行时采用 MITNC-1.1。

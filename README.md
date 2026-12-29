@@ -12,11 +12,11 @@ Inquiry Core is the local database behind [Inquiry](https://github.com/3xzn/dsh-
 
 [![Core 0.6.0-dev.7](https://img.shields.io/badge/core-0.6.0--dev.7-126555)](package.json)
 [![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-126555)](#quick-start)
-[![License MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-354b49)](LICENSE)
+[![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-354b49)](LICENSE)
 
 [One explanation, two questions](#one-explanation-two-questions) · [Quick start](#quick-start) · [Local integration](#local-integration) · [Design and testing](#design-and-testing) · [License](#license)
 
-To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0). It includes a learning mode, a learning view and the Core runtime. If you’re building a reading or teaching tool, try the standalone example below.
+To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.2). It includes a learning mode, a learning view and the Core runtime. If you’re building a reading or teaching tool, try the standalone example below.
 
 ## One explanation, two questions
 
@@ -118,7 +118,7 @@ The trusted host verifies the caller’s identity, calls `issue` to grant specif
 
 ### Existing Inquiry plugin libraries
 
-Inquiry 2.0.0 uses `inquiry-core/compat/live`. New plugin libraries use **SQLite schema v7**. Learning records follow [protocol 0.6](design/协议.md). The schema and protocol evolve independently.
+Inquiry 2.0.2 uses `inquiry-core/compat/live`. New plugin libraries use **SQLite schema v7**. Learning records follow [protocol 0.6](design/协议.md). The schema and protocol evolve independently.
 
 **Do not use the standalone example to open or upgrade a plugin library.** The plugin leaves v6 libraries untouched at startup. Make a backup, then follow the [migration and recovery guide](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) to migrate and verify an offline copy. Preserve any new writes to v7 before rolling back.
 
@@ -134,8 +134,8 @@ Run `node --test test/*.test.mjs` from the repository root to test the standalon
 
 ## License
 
-This repository uses [MIT + No Capture 1.1](LICENSE) ([MITNC-1.1](https://github.com/the-shop/mitnc/tree/v1.1)). The license permits commercial use, modification and redistribution for eligible users. See the full text for exclusions and conditions.
+Copyright (c) 2026 3xzn.
 
-Copies of `runtime-core` already distributed with [Inquiry 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) retain the MIT license included in that release.
+This repository is licensed under the [Apache License, Version 2.0](LICENSE). Inquiry 2.0.2 and later bundle the runtime under the same license. Revisions previously distributed under MITNC-1.1 retain that license for those copies.
 
-Inquiry 2.0.1 bundles this runtime under MITNC-1.1.
+Copies of `runtime-core` already distributed with [Inquiry 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) retain the MIT license included in that release. Inquiry 2.0.1 bundled this runtime under MITNC-1.1.
