@@ -117,10 +117,11 @@ function write(db,event){
   }
   db.prepare('UPDATE ic_legacy SET expected=? WHERE token=?').run(JSON.stringify(current(db,m)),m.token)
 }
-function clear(db,projected){
+function clear(db,projected,extra=[]){
   // Fail closed if a future plugin has persisted its own copies.
   const allowed=new Set([...tables,'ic_legacy','ic_space','ic_trial','ic_access','ic_link','ic_index','ic_receipt','ic_log'])
   if(projected)allowed.add("ic_local")
+  for(const name of extra)allowed.add(name)
   const names=db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").all()
   check(names.every(r=>allowed.has(r.name)),'REVIEW')
   db.exec('DELETE FROM ic_legacy')

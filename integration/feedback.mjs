@@ -8,8 +8,7 @@ import {randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {Readable} from 'node:stream'
 import {pathToFileURL} from 'node:url'
-import {prepareTrial} from 'inquiry-core/compat/trial'
-import * as core from 'inquiry-core'
+import {migrateLive} from 'inquiry-core/compat/live'
 
 const dir=process.env.INQUIRY_PLUGIN_DIR
 const history=Number(process.env.IC_FEEDBACK_HISTORY??0)
@@ -19,16 +18,16 @@ assert.ok(Number.isSafeInteger(history)&&history>=0&&history<=100000)
 assert.ok(dir&&isAbsolute(dir))
 const load=file=>import(pathToFileURL(join(dir,file)))
 const {openMemory}=await load('memory.js')
-const {trialLesson}=await load('trial-lesson.js')
+const {acquire}=await load('runtime.js')
 const {createActionWrites,createActionRoute}=await load('actions.js')
 const homeDir=mkdtempSync(join(tmpdir(),'feedback-'))
-const identity={owner:'me',space:'demo'}
+const directory=join(homeDir,'live')
 const old=openMemory({homeDir})
 const http=process.env.IC_FEEDBACK_HTTP==='1'
 let manager,current,server
 async function serve(peer){
-  assert.ok(process.versions.electron,'Run DSH_EXE as Node for the installed-server test')
-  const base=join(dirname(process.execPath),'resources','app.asar','node_modules','@deepseek-ai')
+  assert.ok(process.env.DSH_MODULES||process.versions.electron,'Run DSH_EXE as Node for the installed-server test')
+  const base=process.env.DSH_MODULES||join(dirname(process.execPath),'resources','app.asar','node_modules','@deepseek-ai')
   const entry=name=>import(pathToFileURL(join(base,name,'lib','index.js')))
   const {Context}=await entry('cordis')
   const {WebServer}=await entry('dsh-host-webserver')
@@ -61,13 +60,10 @@ try{
       old.bindAnswerEventsToMessage(sessionId,'other'+i,floor,[{id:'p'+i,text:'如何复核？'}])
     }
   })
-  const trial=await prepareTrial({source:old.dbPath,directory:homeDir,...identity})
-  trial.upgrade()
+  await migrateLive({source:old.dbPath,directory})
   const peer={principal:{kind:'owner'}}
   const web=http?await serve(peer):null
-  manager=await trialLesson({core,trial,...identity,writer:'bench',authorized:()=>true,
-    verify:(sid,proof)=>sid===sessionId&&proof.peer?.principal===peer.principal})
-  await manager.attach(sessionId)
+  manager=await acquire({},{homeDir:directory},'host')
   current=openMemory(manager.config)
   for(const [version,m,link] of [[6,old],[7,current,manager.config.coreFeedback]]){
     const route=createActionRoute(m,null,link)
@@ -111,7 +107,7 @@ try{
 }finally{
   await server?.dispose()
   current?.close()
-  await manager?.close()
+  await manager?.release()
   old.close()
   rmSync(homeDir,{recursive:true,force:true,maxRetries:4})
 }

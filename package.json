@@ -1,6 +1,6 @@
 {
   "name": "inquiry-core",
-  "version": "0.6.0-dev.6",
+  "version": "0.6.0-dev.7",
   "private": true,
   "description": "可独立回放的问学内核",
   "type": "module",
@@ -10,6 +10,7 @@
     "./core": "./core/index.js",
     "./core/sqlite": "./core/sqlite/index.js",
     "./compat/trial": "./core/compat/trial.js",
+    "./compat/live": "./core/compat/live.js",
     "./compat": "./core/compat/index.js"
   },
   "files": ["core"],

@@ -66,6 +66,7 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
     }
   }
   try {
+    bridge?.configure?.(db)
     db.exec('PRAGMA busy_timeout='+timeout+'; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON')
     if(mode==='create'){
       db.exec('BEGIN IMMEDIATE')
@@ -142,6 +143,9 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
     try{return structuredClone(fn(kv))}finally{active=false}
   }
   function apply({grant,remove,append,receipt,result,ticket}) {
+    const prior=bridge?.durable&&grant&&remove?tx.get('tickets',remove):null
+    const rebind=!!(prior && prior.group===grant.group && prior.role==='owner' &&
+      JSON.stringify(prior.allowed)===JSON.stringify(grant.allowed) && prior.originAuthority===grant.originAuthority)
     if(remove) run('DELETE FROM ic_access WHERE ticket=?',remove)
     if(grant) run('INSERT INTO ic_access VALUES(?,?,?)',grant.ticket,grant.group,JSON.stringify(grant))
     if(append){
@@ -150,7 +154,7 @@ export function connectStorage({path,mode,timeout=2000,projection},bridge) {
       bridge?.write(db,append)
     }
     if(projection && (append || remove || grant)) {
-      local(kv=>projection.apply(kv,structuredClone({append,ticket,remove,issued:grant?.ticket})))
+      local(kv=>projection.apply(kv,structuredClone({append,ticket,remove,issued:grant?.ticket,rebind})))
     }
     if(receipt) run('INSERT INTO ic_receipt VALUES(?,?,?)',receipt[0],receipt[1].body,result.id)
     return result
