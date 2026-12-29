@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 274" width="1200" height="274" role="img" aria-labelledby="title desc">
+  <title id="title">问学 · Inquiry Core</title>
+  <desc id="desc">两个问题共用一份解释，沿不同的线索继续追问。</desc>
+  <defs>
+    <linearGradient id="ink" x2="1" y2=".6"><stop stop-color="#102422"/><stop offset="1" stop-color="#153d38"/></linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1" fill="#c8fae6" opacity=".2"/></pattern>
+  </defs>
+  <rect width="1200" height="274" fill="url(#ink)"/>
+  <rect x="600" width="600" height="274" fill="url(#grid)"/>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="54" y="100" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="36" letter-spacing="6" fill="#8af4c9">问学内核</text>
+    <text x="50" y="192" font-weight="600" font-size="78" letter-spacing="-3" fill="#f4fff9">Inquiry Core</text>
+  </g>
+  <g fill="none" stroke-width="3">
+    <path stroke="#8af4c9" d="M588 60H684C780 60 768 132 876 132S1008 36 1116 36H1200"/>
+    <path stroke="#f4fff9" d="M588 204H684C780 204 768 132 876 132S1008 228 1116 228H1200"/>
+    <path stroke="#8af4c9" stroke-dasharray="5 8" d="M876 132H1116"/>
+    <g fill="#133531" stroke="#8af4c9"><circle cx="588" cy="60" r="12"/><circle cx="1116" cy="36" r="8"/><circle cx="1116" cy="132" r="10"/></g>
+    <g fill="#133531" stroke="#f4fff9"><circle cx="588" cy="204" r="12"/><circle cx="1116" cy="228" r="8"/></g>
+    <circle cx="876" cy="132" r="32" stroke="#8af4c9" stroke-opacity=".4"/>
+    <circle cx="876" cy="132" r="16" fill="#8af4c9"/>
+  </g>
+</svg>

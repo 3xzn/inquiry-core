@@ -1,97 +1,131 @@
-# Inquiry Core · 问学内核
+![问学内核 · Inquiry Core](docs/inquiry-core.svg)
 
-**问学要让一个人能够回看、接续并重新组织自己实际展开理解的过程。** Inquiry Core 负责让这段经历在换了工具、教师或问法之后，仍然有迹可循。
+# Inquiry Core · 换了问法，怎样接着上次的思路往下走？
+
+**探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式。**
+
+Inquiry Core 是[问学](https://github.com/3xzn/dsh-inquiry/blob/main/README.zh-CN.md)的本地数据内核，专为问答与理解过程设计。它把问题、原件、解释和你自己的判断联系起来，保留每次修订的来路。几个月后，哪怕换了工具或老师，你仍能查到**当时在追究什么，凭什么接受了哪一步，还有哪一问悬着**。
+
+[![Core 0.6.0-dev.7](https://img.shields.io/badge/core-0.6.0--dev.7-126555)](package.json)
+[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-126555)](#快速开始)
+[![License MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-354b49)](LICENSE)
+
+[一份解释，两种追问](#一份解释两种追问) · [快速开始](#快速开始) · [接入本地应用](#接入本地应用) · [设计与验证](#设计与验证) · [许可](#许可)
+
+想直接和 AI 一起学，可以安装[问学插件](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0)。插件提供求索模式和学习视图，安装包已包含内核运行时。开发自己的阅读或教学工具，可以从下面的独立示例开始。
+
+## 一份解释，两种追问
+
+读到小说结尾，你问了两个问题。人物为什么离开？哪句话交代了他离开的时间？老师只引了最后一句，用它同时解释时间和动机。
+
+你说，**「我明白你是怎么读的。时间我想通了，可只凭这一句，怎么知道他为什么走？」**
+
+如果只留一个「已理解」的勾，下次再读，老师该跳过哪一问？问学把这句话里的几件事分别记下来。
+
+| 你说的话 | 这次判断指向什么 | 下次可以查到什么 |
+| --- | --- | --- |
+| 我明白你是怎么读的 | 对整份解释的理解 | 从任一问题都能找回同一份解释 |
+| 时间我想通了 | 你自己报告解开的那一问 | 动机仍可继续追问 |
+| 只凭这一句？ | 对老师选取依据的异议 | 你反对的是只选结尾一句，仍然看懂了解释 |
+
+老师据此建议你先重读上文。后来你撤回了对选据的异议。内核会把依赖这条异议的建议标为**需要复核**，保留你先前的理解和表态。下一次，老师可以先问你对动机有了什么新看法。
 
 > 谁，在什么追究或活动中，把什么当作什么，凭什么，又到哪里为止？
 
-昨天你读懂了一个证明，今天想知道当初怎样才能想到它。明天你或许会借它解决另一道题，又在不同的条件下发现它失效。证明还是那份证明，你追究的事、它在你手里的用处和你认可的根据都在变。
-
-内核保留这些变化的来路。解释回应了哪一问、你实际用了哪一步、哪一处你说自己想通了，都能分别追问。你也可以推翻旧的整理，按自己的思路把几段经历重新联系起来。
-
-[设计总览](design/README.md) · [第四稿](design/README.md) · [协议 0.6](design/协议.md) · [工程方案](design/工程.md) · [验收题](design/验收.md)
-
-## 当前方向
-
-**[本地规模改造通过隔离验收](docs/规模改造验收.md)。** 已验证百万条双进程写入和千万条短记录的抽样读取。可按作者、原件、入口和时间[筛选历史或限深回查](docs/历史查询.md)。记录协议保持 0.6。生产接线与跨库交换仍单独安排。
-
-[改造方案](design/规模化改造.md)源于[十万条合成记录的基线](docs/规模基线.md)。原有路径即使只取三条授权内容也会回放全部历史。以下是各轮改动和复跑依据。
-
-**第一轮已实现[按编号的当前状态查询](docs/局部读取验收.md)。** 可信调用方可用 `await api.select(ticket, ids)` 查询局部结果。十万条合成事件中固定取三条，经问学授权裁剪后与完整回放一致。只在隔离测试中接线，未切换生产入口。
-
-**第二轮已实现[反向引用分页和增量复核](docs/引用与增量验收.md)。** `api.references` 按固定上界回查引用者，`api.track` 按需复用同一组对象的派生结果。双连接试验覆盖一万多份解释共用同一根据和 512 层依赖。旧库不自动加索引，宿主反馈缓存仍沿用原有检查。
-
-**批量写入和中断恢复已通过隔离验证。** [批量写入说明](docs/批量写入.md)列出同票据批内引用、整批回滚和分段重试的条件。原命令接口仍然可用。
-
-[规模复审与小型学术问题库试验](docs/规模复审与问题库试验.md)覆盖独立编目、跨来源同文、异议和版本追踪。可在单人管理的本地库试点。公共发布和多人协作尚未接入。
-
-## 当前进度
-
-**第四阶段已完成隔离接线验证，真实宿主授权和正式切库尚未开放。** [第四阶段验证与边界](docs/第四阶段验收.md) · [第二、三阶段验收与复跑](docs/第二三阶段验收.md) · [旧图对照](integration/legacy.test.mjs) · [多进程验收](test/process.test.mjs)
-
-同一台机器上，多个可信调用方可以同时连接一份本地 SQLite 学习库。为每个进程创建独立连接，使用相同的 space 与 owner。每个独立分配操作编号的入口持有自己的 writer。
-
-~~~js
-import { openCore } from 'inquiry-core'
-import { openStore } from 'inquiry-core/core/sqlite'
-
-// path 是调用方选定的本机绝对路径。第一次用 create，后续用 existing。
-export function connectStudy(path, mode) {
-  return openCore({space:'local', owner:'learner', store:openStore({path,mode})})
-}
-~~~
-
-create 拒绝覆盖。existing 拒绝缺失文件及非独立内核库。保存、回放和更正与下文使用相同端口。关闭连接保留学习史和授权，撤权请显式调用 revoke。请勿把管理端或数据库文件交给网页、模型或不受信任的插件。未发布 npm 包，未切换个人库。
+这一问贯穿[设计稿](design/README.md)。在代码里，可以沿着一份解释回查它回应的问题，也可以反过来查，哪些建议有赖于你后来改过的判断。
 
 ## 快速开始
 
-[先看验收记录](docs/第一阶段验收.md) · [读一段完整用例](examples/second-reader.mjs)
+使用 **Node.js 24 或更高版本**，在仓库根目录运行[上面的阅读示例](examples/second-reader.mjs)。示例只用内置模块和内存中的合成记录，无需安装插件或连接模型。
 
-在 Node 24 下，从仓库根运行下列命令。内存版只使用内置模块。
-
-~~~powershell
+```sh
 node examples/second-reader.mjs
-node --test test/*.test.mjs
-~~~
+```
 
-### 从一次尚未说清的经历开始
+最后两行对照撤回前后的状态。这里的「清空」只针对选据这项判断。
 
-~~~js
-import {openCore, snapshot, version} from 'inquiry-core'
+```text
+清空之前 理解解读 true 反对选据 true 建议需复核 false
+清空之后 理解解读 true 反对选据 false 建议需复核 true
+```
 
-const api = await openCore({space:'local', owner:'learner'})
+### 写下第一个问题
+
+把下面的代码保存为仓库根目录下的 `demo.mjs`，运行 `node demo.mjs`。这里通过包名引用仓库自身，内核尚未作为独立 npm 包发布。
+
+```js
+import { openCore, snapshot, version } from 'inquiry-core'
+
+const api = await openCore({ space: 'local', owner: 'reader' })
 try {
   const ticket = await api.issue({
-    actor:'learner', role:'owner', via:'demo', writer:'demo',
-    allowed:['say','read']
+    actor: 'reader', role: 'owner', via: 'book', writer: 'book',
+    allowed: ['say', 'read']
   })
   const port = await api.connect(ticket)
-  const result = await port({
-    v:version, op:'say', key:'message.1',
-    args:{kind:'experience', text:'这一段听起来有点怪。', links:[]}
+  const reply = await port({
+    v: version, op: 'say', key: 'question.1',
+    args: { kind: 'question', text: '人物为什么离开？', links: [] }
   })
-  if (!result.ok) throw Error(result.error)
-  const history = await snapshot(port)
-  console.log(history.items[0].args.text)
+  if (!reply.ok) throw new Error(reply.error)
+  const view = await snapshot(port)
+  console.log(view.items[0].args.text)
 } finally {
   await api.close()
 }
-~~~
+```
 
-管理端负责授予可信身份，签发票据时明确允许的操作。端口可记录原件、说法、判断和更正，读取精确位置的末笔表态或分页历史。每次新操作分配新 key，重试保留原命令。相同内容不构成重试证明。完整约束见[协议](design/协议.md)。
+每次新操作都分配新 `key`。如果写入后没收到结果，用原命令和原 `key` 重试。同一句话隔天再问，仍然可以是一次新的追问。
 
-- 根入口和 inquiry-core/core 导出 openCore、version、snapshot、explanationsFor。后者按所问返回整组原解释，包含历史及待核项。用编号对照同一快照的 statements。
-- inquiry-core/compat 导出 graphV1。传入受信任的图 v1 查询函数，得到 graph 和 inspect，不打开现有数据库。旧图与 Atlas 验收见[集成测试](integration/legacy.test.mjs)。
-- 内存实例关闭后记录不保留。请勿用来存放唯一一份学习记录。当前不提供网络服务或跨库同步。
+## 接入本地应用
 
-## 仓库划分
+### 保存到 SQLite
 
-| 项目 | 归属和边界 |
-|---|---|
-| inquiry-core | 独立私有仓库。本仓库的 design 保存设计和历史样机，core 是正式实现，test 放独立验收。宿主、真实学习库与项目私有资料不随包分发 |
-| dsh-inquiry | 现有独立仓库，保留问学、宿主适配、旧图读取与已安装路径。问学负责教学、服务授权与交付 |
-| Atlas | 当前随问学 examples/atlas 维护，通过图 v1 读取。项目自行负责组织和编注。未单独拆库 |
-| 第二读者 | 保留原 reading-system 工作树，书库、模型、环境与反馈工具均留在当地。只通过受控服务共享必要内容 |
+上例的内存记录随实例关闭而消失。要在重启后接着读，用下面的函数替换创建实例的步骤。传入本机绝对路径，首次用 `create`，以后用 `existing`。
 
-历史设计中的本机文献链接及问学仓库相对路径用于本地溯源。单独克隆不包含原件，运行内核不依赖它们。旧试验用 Node 24 另行执行，须显式指定 INQUIRY_PLUGIN_DIR 为问学仓库绝对路径，READER_MODULE 为第二读者 feedback.js 绝对路径。命令为 node --test design/probe/*.test.mjs。样机只负责复现旧行为。
+```js
+import { openCore } from 'inquiry-core'
+import { openStore } from 'inquiry-core/core/sqlite'
 
-内核 0.6.0-dev.5 完成[隔离收尾和恢复演练](docs/内核收尾验收.md)，0.6.0-dev.6 补充[按消息读取与反馈性能复验](docs/反馈性能复验.md)。DSH 实机与正式切换条件见[生产接入计划](docs/生产接入计划.md)。
+export function connectStudy(path, mode) {
+  return openCore({
+    space: 'local', owner: 'reader',
+    store: openStore({ path, mode })
+  })
+}
+```
+
+`create` 拒绝覆盖文件，`existing` 要求路径指向已有的独立内核库。多个进程可各自打开连接，使用相同的 `space` 和 `owner`。每个独立分配操作编号的入口使用自己的 `writer`。
+
+### 身份与权限
+
+可信宿主核实操作者身份，调用 `issue` 签发限定操作的票据，再通过 `connect` 取得端口。模型自报的身份不能作为授权依据。管理接口和数据库文件应留在可信宿主内。关闭持久库连接会保留授权，撤权需显式调用 `revoke`。
+
+### 按问题查回记录
+
+| 想做的事 | 从哪里入手 |
+| --- | --- |
+| 找回一问之下的全部解释 | 对 `snapshot(port)` 返回的快照调用 `explanationsFor(view, questionId)`，按编号对照 `view.statements` 查看待复核项 |
+| 只看几个对象的当前状态 | [按编号读取](docs/局部读取验收.md) · [历史筛选与限深回查](docs/历史查询.md) |
+| 查谁引用了某条依据，追踪后续变化 | [反向引用分页与增量复核](docs/引用与增量验收.md) |
+| 一次写入多条相互引用的记录 | [批量写入、回滚与重试](docs/批量写入.md) |
+
+### 问学插件已有的学习库
+
+问学 2.0.0 通过 `inquiry-core/compat/live` 接入内核。插件新库采用 **SQLite 库结构 v7**，学习记录仍遵循[协议 0.6](design/协议.md)。两者独立演进。
+
+**请勿用独立建库示例打开或升级插件库。** 插件启动时不会自动升级 v6。先备份，再按[插件迁移与恢复说明](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md)在离线副本上迁移和核验。v7 已有新写入时，回退前需保全新记录。
+
+## 设计与验证
+
+- [设计总览](design/README.md)和[验收题](design/验收.md)说明哪些区别需要保留。[记录协议](design/协议.md)和[工程方案](design/工程.md)给出实现约束。
+- [规模测试](docs/规模改造验收.md)记录合成数据下的并发写入和抽样读取。[正式入口验收](docs/正式入口验收.md)记录本机 HTTP 反馈延迟，未计模型推理、外网和手机渲染。
+- [学术问题库试验](docs/规模复审与问题库试验.md)展示如何追溯出处、异议和修订。当前内核面向本机使用，尚未提供跨库同步服务。
+
+在仓库根目录运行 `node --test test/*.test.mjs` 验证独立内核。宿主集成测试另见 [integration](integration/) 和[复跑说明](docs/第二三阶段验收.md)。
+
+## 许可
+
+本仓库采用 [MIT + No Capture 1.1](LICENSE)（[MITNC-1.1](https://github.com/the-shop/mitnc/tree/v1.1)）。许可允许符合条件的使用者商用、修改和再分发，排除范围及具体条件见许可全文。
+
+[问学插件 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) 已分发的 `runtime-core` 副本沿用该版本随附的 MIT 许可。
