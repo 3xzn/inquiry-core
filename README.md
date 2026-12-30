@@ -1,85 +1,85 @@
 <p align="center">
-  <a href="README.zh-CN.md"><strong>简体中文</strong></a>　 · 　<a href="README.md">English</a>
+  <a href="README.md"><strong>简体中文</strong></a>　 · 　<a href="README.en.md">English</a>
 </p>
 
-![Inquiry Core](docs/inquiry-core.svg)
+![问学内核 · Inquiry Core](docs/inquiry-core.svg)
 
-# Inquiry Core · Start from everyday question networks
+# Inquiry Core · 从日常的问题网络出发
 
-**An exploration of a new learning paradigm for people and AI: open, personal, interdisciplinary, and free to cross disciplinary boundaries.**
+**探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式。**
 
-Inquiry Core is trying to propose a new **paradigm for learning infrastructure**. It starts from the concrete, complex question networks that naturally form in everyday life, and aims to build a local kernel that can run on its own and also be shared by different learning tools.
+Inquiry Core 在尝试提出一种新的**关于学习的基础设施的范式**。它从日常里具体、复杂、自然形成的问题网络出发，试图做出一套能够独立运行、也可以被多种学习工具共用的本地内核。
 
-Storing questions is only the beginning. Its purpose is to let this network keep growing and expanding into any relevant area of everyday life. The questions that come up in everyday study are concrete and often bound up with one another: a passage you cannot make sense of, a problem you still cannot solve after several attempts, something you thought you understood and later realize does not hold up. These questions lead to new ones and reconnect with questions you set aside long ago. If only questions and answers, preferences or knowledge points remain, most of how they arose and changed is lost.
+问题的存储仅仅只是开始，让这张网络能够在日常生活中的任意相关领域中都不断地生长、扩张，才是它的目的。日常学习里的问题往往很具体，也常常纠缠在一起：一段原文读不懂，一道题试了几次仍做不出来，以为想通了的地方后来又发现说不通。这些问题会带出新的问题，也会重新连上很久以前搁置的疑问。倘若只留下问答、偏好或知识点，那么这些来路和变化大部分都留不下来。
 
-A knowledge point does not exhaust learning, understanding, or even inquiry into frontier questions. Even if every knowledge point in a field were laid out before you and you came to understand each one in turn, it would not follow that you understood that field’s way of doing research, its objects of study, or the practice of research itself. (For the distinction between an idea and a knowledge point as different objects of understanding, see the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/blob/main/README.md#what-counts-as-understanding).)
+知识点并不是学习活动、理解活动乃至前沿问题的思索活动的全部——哪怕直接把所有的知识点摆出来，让你全部逐个理解，这也并不意味着你就能直接理解了对应的学科研究方式、研究对象、研究行为本身（详情参考[dsh问学插件](https://github.com/3xzn/dsh-inquiry/blob/main/README.zh-CN.md#怎样看待理解)中披露的关于idea与知识点间作为理解对象的分野）。
 
-In everyday thinking, and in the pursuit of frontier questions, knowledge points are often encountered or summarized only afterward. By comparison, **questions are prior**.
+而在日常生活的思考中，在对前沿问题的探求中，知识点往往都是后来才接触到或是总结出来的。与之相比，**问题才是先在的**。
 
-If a question network is treated merely as memory to be stored, the references, dependencies, relations among questions and other key connections between its records are hard to index or use directly. For this reason, I personally believe that question networks need a storage design of their own. Inquiry Core seeks to store these question networks, together with the attempts, explanations, judgments and revisions people make as they pursue them.
+而如果只是把问题网络当作单纯的记忆来存储，那么记录间的引用、依赖、各问题间关系等要点则都很难被直接索引和利用。据此，我本人认为为此专门设计对应的存储方式是十分必要的。Inquiry Core 试图专门保存这些问题网络，以及人在追究它们时作出的尝试、解释、判断和修订。
 
-The kernel organizes its records around one guiding question:
+内核沿着一条线索组织记录：
 
-> Who takes what to be what, in the course of which inquiry or activity, on what grounds, and how far does that judgment hold?
+> 谁，在什么追究或活动中，把什么当作什么，凭什么，又到哪里为止？
 
 [![Core 0.6.0-dev.7](https://img.shields.io/badge/core-0.6.0--dev.7-126555)](package.json)
-[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-126555)](#quick-start)
+[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-126555)](#快速开始)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-354b49)](LICENSE)
 
-[One explanation, several claims](#one-explanation-several-separate-claims) · [Extensibility](#where-extensibility-comes-from) · [Quick start](#quick-start) · [Local integration](#local-integration) · [Design and testing](#design-and-testing) · [License](#license)
+[同一份解释，几件不同的事](#同一份解释几件不同的事) · [可扩展性](#可扩展性从哪里来) · [快速开始](#快速开始) · [接入本地应用](#接入本地应用) · [设计与验证](#设计与验证) · [许可](#许可)
 
-To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.3). It includes a learning mode, a learning view and the Core runtime. If you’re building a reading or teaching tool, start with the standalone example below.
+想直接和 AI 一起学，可以安装[问学插件](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.3)。插件提供求索模式和学习视图，安装包已包含内核运行时。开发自己的阅读或教学工具，可以从下面的示例开始。
 
-## One explanation, several separate claims
+## 同一份解释，几件不同的事
 
-You reach the end of a novel with two questions: Why did the character leave? Which sentence tells us when he left? The AI quotes only the last sentence and uses it to explain both the timing and the motive.
+读到小说结尾时，你问了两个问题：人物为什么离开？哪句话交代了他离开的时间？AI 只引了最后一句，用它同时解释时间和动机。
 
-**“I see how you read it. I’ve worked out when he left. But how can you tell why he left from that sentence alone?”**
+你说，**「我明白你是怎么读的。时间我想通了，可只凭这一句，怎么知道他为什么走？」**
 
-Your reply actually contains several different things. If all you keep is a check mark next to “understood,” which question should the AI skip next time? Inquiry Core separates them because they concern different objects of judgment.
+这句话里其实包含着几件不同的事。倘若只留下一个「已理解」的勾，下次再读时，AI 又该跳过哪一问？Inquiry Core 之所以要把它们分开，是因为它们各自指向的对象并不相同。
 
-| What you said | What the judgment concerns | What can be checked separately |
+| 你说的话 | 这次判断指向什么 | 可以分别核对什么 |
 | --- | --- | --- |
-| I see how you read it. | Your understanding of the explanation | Both questions can be traced against the same explanation. |
-| I’ve worked out when he left. | The question you report as resolved | The question of motive remains open. |
-| From that sentence alone? | Your objection to the AI’s choice of evidence | You understood the reading and objected to using the last sentence alone as support. |
+| 我明白你是怎么读的 | 对整份解释的理解 | 从任一问题都能找回同一份解释 |
+| 时间我想通了 | 你自己报告解开的那一问 | 动机仍可继续追问 |
+| 只凭这一句？ | 对 AI 选取依据的异议 | 你反对的是只选结尾一句，仍然看懂了解释 |
 
-Understanding an explanation, reporting that a question has been resolved, and accepting or rejecting a choice of evidence can each hold independently and be withdrawn independently. Each has its own grounds and limited scope; none of them can be replaced by a vague overall “understood.”
+看懂一份解释、报告某一问已经解开、认可或反对一次选据，在这里本来就可以分别成立，也应当允许分别撤回。它们各有自己的依据和有限范围，不能用其中一个笼统的「懂了」把其余的都代替掉。
 
-The AI therefore suggests that you reread the preceding passage. Later, you withdraw your objection to the choice of evidence. Core then marks the suggestions that depend on that objection **for review**, but it neither erases your earlier understanding nor withdraws on your behalf the report that the question was resolved. Next time, the AI can still begin by asking what you now think about the character’s motives.
+AI 据此建议你先重读上文。后来你撤回了对选据的异议。此时内核会把依赖这条异议的建议标为**需要复核**，但不会因此抹掉你先前的理解，也不会替你撤回已经报告解开的那一问。下一次继续时，AI 仍然可以先问你对动机有了什么新看法。
 
-## Where extensibility comes from
+## 可扩展性从哪里来
 
-A question network is open by nature: new disciplines, new kinds of material and new ways of teaching all bring new relations. Inquiry Core does not try to assign a place to every possible relation in advance; it fixes only the most basic rules and leaves room for later extension.
+问题网络本身是开放的：新的学科、新的材料、新的教学方式，都会带来新的关系。Inquiry Core 并不预先给所有关系规定好位置，只把最基本的规定固定下来，为后续的扩展留出余地。
 
-What a record does in a particular inquiry depends on how it is used in that inquiry, not on the class assigned to it beforehand. An attempt can serve as support within one explanation and become an object of doubt somewhere else. The same formula may be something you verify one day, a tool for finding a new solution the next, and an object of inquiry again later when its conditions of application are still unclear. The kernel does not lock records into fixed content categories, which is why one base can hold reading, problem solving, research and teaching alike.
+一条记录在一次追究中起什么作用，取决于它这一次被拿来如何使用，而不取决于它事先被归入哪一类。一次尝试在一份解释里可以充当根据，换到另一处又可能成为被质疑的对象。同一个公式，昨天可能只是验算的对象，今天可以用来发现新的解法，后来又会因为适用条件尚不清楚而重新成为追究的对象。内核不把记录锁死在固定的内容类别里，因此同一套底层才能够容纳阅读、解题、研究、教学等不同的活动。
 
-The protocol defines how common relations are read, such as the same question, a reframing, a reported resolution, a teaching suggestion and a synthesis, while allowing applications to add new relations with an `x.` prefix. When it encounters an extension it does not recognize, the kernel keeps the record, marks the unknown term, and still returns the rest as usual. Even if someone claims that two questions are the same, the kernel does not merge them on that basis; likewise, a public answer cannot stand in for a person’s own confirmation that they have understood.
+协议对同题、改问、解答报告、教学建议、总括这些常用关系给出了确定的读法，同时也允许应用以 `x.` 开头的新关系词自行扩展。遇到无法识别的扩展词，内核会原样保留相应记录并标明该词，其余部分仍照常读取。即便有人主张两处所问的是同一个问题，内核也不会据此把它们自动合并；同样，一个公开的解答，也不能代替某个人确认他自己是否已经想通。
 
-Inquiry already runs its live learning library on Core. Core is also designed to serve as a base for other learning and research tools, so that Inquiry, Second Reader and Atlas do not each have to invent their own way of recording questions, grounds and judgments. Several processes can connect to the same local library at once, and permissions, identifiers, receipts and the review triggered by dependency changes are governed by the same rules.
+问学已经将内核用于正式学习库。内核的设计也面向其他学习和研究工具，使问学、第二读者和 Atlas 不必各自另造一套记录问题、根据与判断的方式。多个进程可以同时连接同一份本地库，而这时的权限、编号、回执以及依赖变更后的复核，都由同一套规则约束。
 
-The same rules can also be used beyond individual study. A public question bank in a field can be catalogued with Core, for example: each formulation keeps its own sources, different explanations carry their own authors, and claims of sameness, objections and revisions can all be checked. The [small academic question-bank trial](docs/规模复审与问题库试验.md) tests this use with 100 synthetic documents and 1,000 question formulations.
+同一套规则还可以用于个人学习之外的场景。例如，一个领域的公开问题库可以用内核编目：每条问法保留自己的出处，不同的解释分别署名，同题关系、异议和修订都能查证。[小型学术问题库试验](docs/规模复审与问题库试验.md)用一百份合成文献和一千条问法检验了这类用法。
 
-It should be noted that the present implementation is still limited to a trusted single machine and one learner per space. Exchange between libraries, collaborative maintenance with independent authorship, and public distribution are not yet implemented.
+需要说明的是，当前实现仍只面向单机可信环境和每个空间一名学习者。跨库交换、多人独立署名协作以及公共分发尚未实现。
 
-## Quick start
+## 快速开始
 
-With **Node.js 24 or later**, run the [reading example](examples/second-reader.mjs) from the repository root. It uses built-in modules and synthetic records in memory. No plugin or model connection is required.
+使用 **Node.js 24 或更高版本**，在仓库根目录运行[阅读示例](examples/second-reader.mjs)。示例只用内置模块和内存中的合成记录，无需安装插件或连接模型。
 
 ```sh
 node examples/second-reader.mjs
 ```
 
-The example prints in Chinese. Its last two lines show what changes when you withdraw only the objection to the choice of evidence.
+最后两行对照撤回前后的状态。这里的「清空」只针对选据这项判断。
 
-| State | Understands the explanation | Objects to the evidence selected | Suggestion needs review |
-| --- | --- | --- | --- |
-| Before | true | true | false |
-| After | true | false | true |
+```text
+清空之前 理解解读 true 反对选据 true 建议需复核 false
+清空之后 理解解读 true 反对选据 false 建议需复核 true
+```
 
-### Minimal read/write example
+### 最小读写示例
 
-The code below is a minimal read/write example. To see how Core keeps understanding, a reported resolution and an objection to evidence separate within one explanation, start with the [reading example](examples/second-reader.mjs) above. Save this code as `demo.mjs` in the repository root and run `node demo.mjs`. The import resolves to this repository’s own package. Inquiry Core is not published separately on npm.
+下面只是一段最基本的读写示例。要看内核怎样把同一份解释里的理解、解开报告和选据异议分开，仍以上面的[阅读示例](examples/second-reader.mjs)为主。把这段代码保存为仓库根目录下的 `demo.mjs`，运行 `node demo.mjs`。这里通过包名引用仓库自身，内核尚未作为独立 npm 包发布。
 
 ```js
 import { openCore, snapshot, version } from 'inquiry-core'
@@ -93,7 +93,7 @@ try {
   const port = await api.connect(ticket)
   const reply = await port({
     v: version, op: 'say', key: 'question.1',
-    args: { kind: 'question', text: 'Why did the character leave?', links: [] }
+    args: { kind: 'question', text: '人物为什么离开？', links: [] }
   })
   if (!reply.ok) throw new Error(reply.error)
   const view = await snapshot(port)
@@ -103,13 +103,13 @@ try {
 }
 ```
 
-Give each new operation a fresh `key`. If you never receive a reply, retry the original command with the same key.
+每次新操作都分配新 `key`。如果写入后没收到结果，用原命令和原 `key` 重试。
 
-## Local integration
+## 接入本地应用
 
-### Persist records in SQLite
+### 保存到 SQLite
 
-Closing the in-memory instance discards its records. To resume after a restart, save the following helper as `study.mjs` alongside `demo.mjs`.
+上例的内存记录随实例关闭而消失。要在重启后接着读，用下面的函数替换创建实例的步骤。传入本机绝对路径，首次用 `create`，以后用 `existing`。
 
 ```js
 import { openCore } from 'inquiry-core'
@@ -123,43 +123,39 @@ export function connectStudy(path, mode) {
 }
 ```
 
-In `demo.mjs`, import `connectStudy` from `./study.mjs` and replace the call to `openCore` with `await connectStudy(path, mode)`. Supply an absolute local path. Use `create` the first time and `existing` thereafter.
+`create` 拒绝覆盖文件，`existing` 要求路径指向已有的独立内核库。多个进程可各自打开连接，使用相同的 `space` 和 `owner`。每个独立分配操作编号的入口使用自己的 `writer`。
 
-`create` refuses to overwrite a file. `existing` requires an existing standalone Core database. Multiple processes can open separate connections with the same `space` and `owner`. Each client that allocates its own operation keys needs a distinct `writer`.
+### 身份与权限
 
-### Identity and permissions
+可信宿主核实操作者身份，调用 `issue` 签发限定操作的票据，再通过 `connect` 取得端口。模型自报的身份不能作为授权依据。管理接口和数据库文件应留在可信宿主内。关闭持久库连接会保留授权，撤权需显式调用 `revoke`。
 
-The trusted host verifies the caller’s identity, calls `issue` to grant specific operations and uses `connect` to obtain a port. Never grant access based on a model’s claim about its identity. Keep the management API and database file inside the trusted host. Grants survive closing a persistent database connection. Call `revoke` to withdraw access.
+### 沿问题网络查询
 
-### Query along the question network
-
-| Task | Where to start |
+| 想做的事 | 从哪里入手 |
 | --- | --- |
-| Find all explanations for a question | Get a view with `await snapshot(port)`, call `explanationsFor(view, questionId)` and match IDs in `view.statements` to check what needs review. |
-| Inspect a few records | [Read by ID](docs/局部读取验收.md) · [Filter history and limit traversal depth](docs/历史查询.md) |
-| Find references to a source and track changes | [Reverse references and incremental review](docs/引用与增量验收.md) |
-| Write related records together | [Batch writes, rollback and retries](docs/批量写入.md) |
+| 找回一问之下的全部解释 | 对 `snapshot(port)` 返回的快照调用 `explanationsFor(view, questionId)`，按编号对照 `view.statements` 查看待复核项 |
+| 只看几个对象的当前状态 | [按编号读取](docs/局部读取验收.md) · [历史筛选与限深回查](docs/历史查询.md) |
+| 查谁引用了某条依据，追踪后续变化 | [反向引用分页与增量复核](docs/引用与增量验收.md) |
+| 一次写入多条相互引用的记录 | [批量写入、回滚与重试](docs/批量写入.md) |
 
-### Existing Inquiry plugin libraries
+### 问学插件已有的学习库
 
-Inquiry 2.0.2 and later use `inquiry-core/compat/live`. New plugin libraries use **SQLite schema v7**. Learning records follow [protocol 0.6](design/协议.md). The schema and protocol evolve independently.
+问学 2.0.2 起通过 `inquiry-core/compat/live` 接入内核。插件新库采用 **SQLite 库结构 v7**，学习记录仍遵循[协议 0.6](design/协议.md)。两者独立演进。
 
-**Do not use the standalone example to open or upgrade a plugin library.** The plugin leaves v6 libraries untouched at startup. Make a backup, then follow the [migration and recovery guide](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) to migrate and verify an offline copy. Preserve any new writes to v7 before rolling back.
+**请勿用独立建库示例打开或升级插件库。** 插件启动时不会自动升级 v6。先备份，再按[插件迁移与恢复说明](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md)在离线副本上迁移和核验。v7 已有新写入时，回退前需保全新记录。
 
-## Design and testing
+## 设计与验证
 
-The linked design documents and test reports are in Chinese.
+- [设计总览](design/README.md)和[验收题](design/验收.md)说明哪些区别需要保留。[记录协议](design/协议.md)和[工程方案](design/工程.md)给出实现约束。
+- [规模测试](docs/规模改造验收.md)记录合成数据下的并发写入和抽样读取。[正式入口验收](docs/正式入口验收.md)记录本机 HTTP 反馈延迟，未计模型推理、外网和手机渲染。
+- [学术问题库试验](docs/规模复审与问题库试验.md)展示如何追溯出处、异议和修订。当前内核面向本机使用，尚未提供跨库同步服务。
 
-- The [design overview](design/README.md) and [acceptance scenarios](design/验收.md) explain which distinctions Core preserves. The [record protocol](design/协议.md) and [engineering plan](design/工程.md) describe the implementation constraints.
-- [Scale tests](docs/规模改造验收.md) cover concurrent writes and sampled reads on synthetic data. [Host integration tests](docs/正式入口验收.md) measure local HTTP feedback latency, excluding model inference, external network traffic and mobile rendering.
-- The [academic question bank experiment](docs/规模复审与问题库试验.md) traces sources, objections and revisions. Core runs locally and currently provides no synchronization service between libraries.
+在仓库根目录运行 `node --test test/*.test.mjs` 验证独立内核。宿主集成测试另见 [integration](integration/) 和[复跑说明](docs/第二三阶段验收.md)。
 
-Run `node --test test/*.test.mjs` from the repository root to test the standalone core. For host integration tests, see [integration](integration/) and the [test instructions](docs/第二三阶段验收.md).
+## 许可
 
-## License
+版权所有 (c) 2026 3xzn。
 
-Copyright (c) 2026 3xzn.
+本仓库采用 [Apache License 2.0](LICENSE)。问学 2.0.2 起随插件分发的内核运行时采用同一许可。此前已按 MITNC-1.1 分发的源码修订，对这些副本仍适用原许可。
 
-This repository is licensed under the [Apache License, Version 2.0](LICENSE). Inquiry 2.0.2 and later bundle the runtime under the same license. Revisions previously distributed under MITNC-1.1 retain that license for those copies.
-
-Copies of `runtime-core` already distributed with [Inquiry 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) retain the MIT license included in that release. Inquiry 2.0.1 bundled this runtime under MITNC-1.1.
+[问学插件 2.0.0](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) 已分发的 `runtime-core` 副本沿用该版本随附的 MIT 许可。问学插件 2.0.1 随包提供的内核运行时采用 MITNC-1.1。
