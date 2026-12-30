@@ -8,9 +8,9 @@
 
 **An exploration of a new learning paradigm for people and AI: open, personal, interdisciplinary, and free to cross fields.**
 
-Inquiry Core explores a new paradigm for learning infrastructure, starting from the concrete, complex, naturally growing networks of questions in everyday learning. In code, it is a local kernel that can run on its own and also serves as a shared base for different learning tools. Saving those networks is the starting point. What can grow from them is the real exploration.
+Inquiry Core is trying to put forward a new paradigm for learning infrastructure. It starts from the concrete, complex, naturally formed networks of questions in everyday life, and builds a local kernel that can run on its own and be shared by different learning tools.
 
-Real questions rarely arrive neatly sorted. They often begin with a passage you cannot follow, a problem you cannot solve, or a vague sense that something does not add up. Through attempts and follow-up questions they take a clearer form. One question brings another; an old one may reopen later. Notes, answers and preference profiles keep only a small part of this. Inquiry Core treats these everyday question networks as its object of storage and query. It records how they arose, what they rest on, where a judgment holds, and how they change.
+Storing questions is only the beginning. Its purpose is to let this network keep growing and expanding into any relevant area of everyday life. The questions we meet in everyday study are concrete and often bound up with one another: a passage you cannot make sense of, a problem that still fails after several attempts, something you thought you had understood and later find does not hold up. These questions lead to new ones and reconnect with questions you set aside long ago. Q&A lists, user preferences and lists of knowledge points keep only a small part of how they arose and changed. Inquiry Core keeps these question networks, along with the attempts, explanations, judgments and revisions people make as they pursue them.
 
 The kernel organises its records along one line:
 
@@ -26,21 +26,21 @@ To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inqui
 
 ## One explanation, several separate claims
 
-You reach the end of a novel with two questions. Why did the character leave? Which sentence tells us when he left? Your teacher quotes the last sentence to explain both the timing and the motive.
+You reach the end of a novel with two questions. Why did the character leave? Which sentence tells us when he left? The AI quotes only the last sentence and uses it to explain both the timing and the motive.
 
 **“I see how you read it. I’ve worked out when he left. But how can you tell why he left from that sentence alone?”**
 
-If all you save is a check mark next to “understood,” which question can your teacher skip next time? Inquiry distinguishes the separate claims in your reply.
+If all you save is a check mark next to “understood,” which question can the AI skip next time? Inquiry distinguishes the separate claims in your reply.
 
 | What you said | What the judgment concerns | What can be checked separately |
 | --- | --- | --- |
 | I see how you read it. | Your understanding of the explanation | Both questions can be traced against the same explanation. |
 | I’ve worked out when he left. | The question you report as resolved | The question of motive remains open. |
-| From that sentence alone? | Your objection to the choice of evidence | You understood the reading and objected to using the last sentence alone as support. |
+| From that sentence alone? | Your objection to the AI’s choice of evidence | You understood the reading and objected to using the last sentence alone as support. |
 
 Understanding an explanation, reporting a question as solved, and accepting or rejecting a choice of evidence are separate claims. Each has its own place and can be withdrawn on its own.
 
-Your teacher suggests rereading the preceding passage because of your objection. Later, you withdraw the objection. Core flags the suggestion **for review** and preserves your earlier judgments and your earlier report. Next time, your teacher can start by asking what you now think about the character’s motives.
+The AI suggests rereading the preceding passage because of your objection. Later, you withdraw the objection. Core flags the suggestion **for review** and preserves your earlier judgments and your earlier report. Next time, the AI can start by asking what you now think about the character’s motives.
 
 ## Where extensibility comes from
 
