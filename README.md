@@ -4,39 +4,57 @@
 
 ![Inquiry Core](docs/inquiry-core.svg)
 
-# Inquiry Core · How do you pick up where you left off?
+# Inquiry Core · Start from an everyday network of questions
 
-**An experiment in open-ended, personal learning across disciplines, with the learner free to choose the direction, the method and the point of arrival.**
+**An exploration of a new learning paradigm for people and AI: open, personal, interdisciplinary, and free to cross fields.**
 
-Inquiry Core is the local database behind [Inquiry](https://github.com/3xzn/dsh-inquiry). It connects questions, source material, explanations and your own judgments, keeping a history of what changed and why. Months later, even if you’ve switched tools or teachers, you can still find **what you were trying to work out, why you accepted a particular step and which questions remain open**.
+Inquiry Core explores a new paradigm for learning infrastructure, starting from the concrete, complex, naturally growing networks of questions in everyday learning. In code, it is a local kernel that can run on its own and also serves as a shared base for different learning tools. Saving those networks is the starting point. What can grow from them is the real exploration.
+
+Real questions rarely arrive neatly sorted. They often begin with a passage you cannot follow, a problem you cannot solve, or a vague sense that something does not add up. Through attempts and follow-up questions they take a clearer form. One question brings another; an old one may reopen later. Notes, answers and preference profiles keep only a small part of this. Inquiry Core treats these everyday question networks as its object of storage and query. It records how they arose, what they rest on, where a judgment holds, and how they change.
+
+The kernel organises its records along one line:
+
+> Who takes what to be what, in the course of which inquiry or activity, on what grounds, and how far does that judgment hold?
 
 [![Core 0.6.0-dev.7](https://img.shields.io/badge/core-0.6.0--dev.7-126555)](package.json)
 [![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-126555)](#quick-start)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-354b49)](LICENSE)
 
-[One explanation, two questions](#one-explanation-two-questions) · [Quick start](#quick-start) · [Local integration](#local-integration) · [Design and testing](#design-and-testing) · [License](#license)
+[One explanation, several claims](#one-explanation-several-separate-claims) · [Extensibility](#where-extensibility-comes-from) · [Quick start](#quick-start) · [Local integration](#local-integration) · [Design and testing](#design-and-testing) · [License](#license)
 
-To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.3). It includes a learning mode, a learning view and the Core runtime. If you’re building a reading or teaching tool, try the standalone example below.
+To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.3). It includes a learning mode, a learning view and the Core runtime. If you’re building a reading or teaching tool, start with the standalone example below.
 
-## One explanation, two questions
+## One explanation, several separate claims
 
 You reach the end of a novel with two questions. Why did the character leave? Which sentence tells us when he left? Your teacher quotes the last sentence to explain both the timing and the motive.
 
 **“I see how you read it. I’ve worked out when he left. But how can you tell why he left from that sentence alone?”**
 
-If all you save is a check mark next to “understood,” which question can your teacher skip next time? Inquiry records each part of your reply separately.
+If all you save is a check mark next to “understood,” which question can your teacher skip next time? Inquiry distinguishes the separate claims in your reply.
 
-| What you said | What it concerns | What you can recover later |
+| What you said | What the judgment concerns | What can be checked separately |
 | --- | --- | --- |
-| I see how you read it. | Your understanding of the explanation | Either question leads back to the same explanation. |
-| I’ve worked out when he left. | The question you say you’ve resolved | The question of motive remains open. |
-| From that sentence alone? | Your objection to the choice of evidence | You understood the reading and questioned whether the last sentence was enough to support it. |
+| I see how you read it. | Your understanding of the explanation | Both questions can be traced against the same explanation. |
+| I’ve worked out when he left. | The question you report as resolved | The question of motive remains open. |
+| From that sentence alone? | Your objection to the choice of evidence | You understood the reading and objected to using the last sentence alone as support. |
 
-Your teacher suggests rereading the preceding passage because of your objection. Later, you withdraw the objection. Core flags the suggestion **for review** and preserves your earlier judgments. Next time, your teacher can start by asking what you now think about the character’s motives.
+Understanding an explanation, reporting a question as solved, and accepting or rejecting a choice of evidence are separate claims. Each has its own place and can be withdrawn on its own.
 
-> Who takes what to be what, in the course of which inquiry or activity, on what grounds, and how far does that judgment hold?
+Your teacher suggests rereading the preceding passage because of your objection. Later, you withdraw the objection. Core flags the suggestion **for review** and preserves your earlier judgments and your earlier report. Next time, your teacher can start by asking what you now think about the character’s motives.
 
-This question runs through the [design notes](design/README.md). In code, you can trace an explanation back to the questions it addresses or follow a judgment forward to see which suggestions depend on it.
+## Where extensibility comes from
+
+Networks of questions are open-ended. New fields, kinds of material and ways of teaching bring new relations. Inquiry Core keeps its fixed rules small and leaves room for new uses.
+
+What a record does depends on how it is used in a particular claim. An attempt may support one explanation and become an object of doubt elsewhere. A worked example can help you check a calculation today, become a way to find a new solution tomorrow, and turn into something you question later when its conditions are unclear. The kernel does not lock an item into a permanent class, so one base can hold reading, problem solving, research and teaching.
+
+The protocol gives common relations a precise reading, such as the same question, a reframing, a reported resolution, a teaching suggestion and a synthesis. It also accepts new relations with an `x.` prefix. A reader that does not know an extension keeps the record, marks the unfamiliar term, and returns the rest as usual. A claim that two questions are the same does not merge them. A public answer does not establish that any particular person has understood it.
+
+Inquiry already keeps its live learning library on Core. Core is also designed to sit beneath other learning and research tools, so Inquiry, Second Reader and Atlas do not each need their own way of recording questions, grounds and judgments. Several processes can connect to one local library. Permissions, identifiers, receipts and review of dependent claims follow the same rules.
+
+The same rules can reach beyond individual study. A public question bank in a field can be catalogued with Core: every formulation keeps its sources, different explanations carry their own authors, and claims of sameness, objections and revisions remain traceable. The [small academic question-bank trial](docs/规模复审与问题库试验.md) tests this use with 100 synthetic documents and 1,000 question formulations.
+
+The present implementation is for a trusted single machine and one learner per space. Exchange between libraries, co-editing by independently signed authors and public distribution are not implemented yet.
 
 ## Quick start
 
@@ -53,7 +71,7 @@ The example prints in Chinese. Its last two lines show what changes when you wit
 | Before | true | true | false |
 | After | true | false | true |
 
-### Record your first question
+### Call Core from code
 
 Save this as `demo.mjs` in the repository root and run `node demo.mjs`. The import resolves to this repository’s own package. Inquiry Core is not published separately on npm.
 
@@ -79,7 +97,7 @@ try {
 }
 ```
 
-Give each new operation a fresh `key`. If you never receive a reply, retry the original command with the same key. Asking the same question again tomorrow can be a new operation.
+Give each new operation a fresh `key`. If you never receive a reply, retry the original command with the same key.
 
 ## Local integration
 
@@ -107,7 +125,7 @@ In `demo.mjs`, import `connectStudy` from `./study.mjs` and replace the call to 
 
 The trusted host verifies the caller’s identity, calls `issue` to grant specific operations and uses `connect` to obtain a port. Never grant access based on a model’s claim about its identity. Keep the management API and database file inside the trusted host. Grants survive closing a persistent database connection. Call `revoke` to withdraw access.
 
-### Follow a question through the records
+### Query along the question network
 
 | Task | Where to start |
 | --- | --- |
