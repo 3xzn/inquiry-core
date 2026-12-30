@@ -8,9 +8,9 @@
 
 **An exploration of a new learning paradigm for people and AI: open, personal, interdisciplinary, and free to cross fields.**
 
-Inquiry Core is trying to put forward a new paradigm for learning infrastructure. It starts from the concrete, complex, naturally formed networks of questions in everyday life, and builds a local kernel that can run on its own and be shared by different learning tools.
+Inquiry Core is trying to put forward a new **paradigm for learning infrastructure**. It starts from the concrete, complex, naturally formed networks of questions in everyday life, and aims to build a local kernel that can run on its own and be shared by different learning tools.
 
-Storing questions is only the beginning. Its purpose is to let this network keep growing and expanding into any relevant area of everyday life. The questions we meet in everyday study are concrete and often bound up with one another: a passage you cannot make sense of, a problem that still fails after several attempts, something you thought you had understood and later find does not hold up. These questions lead to new ones and reconnect with questions you set aside long ago. Q&A lists, user preferences and lists of knowledge points keep only a small part of how they arose and changed. Inquiry Core keeps these question networks, along with the attempts, explanations, judgments and revisions people make as they pursue them.
+Storing questions is only the beginning. Its purpose is to let this network keep growing and expanding into any relevant area of everyday life. The questions we meet in everyday study are concrete and often bound up with one another: a passage you cannot make sense of, a problem that still fails after several attempts, something you thought you had understood and later find does not hold up. These questions lead to new ones and reconnect with questions you set aside long ago. If all that remains is questions and answers, preferences or knowledge points, most of how they arose and changed is lost. Knowledge points are not the whole story. In frontier research, knowledge points are often summarized only later, while **questions come first**. Simply storing this material as memories runs into all sorts of problems with indexing and use. I believe question networks need a storage design of their own. Inquiry Core seeks to store these question networks, together with the attempts, explanations, judgments and revisions people make as they pursue them.
 
 The kernel organises its records along one line:
 
@@ -30,7 +30,7 @@ You reach the end of a novel with two questions. Why did the character leave? Wh
 
 **“I see how you read it. I’ve worked out when he left. But how can you tell why he left from that sentence alone?”**
 
-If all you save is a check mark next to “understood,” which question can the AI skip next time? Inquiry distinguishes the separate claims in your reply.
+If all you save is a check mark next to “understood,” which question can the AI skip next time? Inquiry Core distinguishes the separate claims in your reply.
 
 | What you said | What the judgment concerns | What can be checked separately |
 | --- | --- | --- |
