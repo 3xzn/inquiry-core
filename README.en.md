@@ -4,63 +4,71 @@
 
 ![Inquiry Core](docs/inquiry-core.svg)
 
-# Inquiry Core · Start from everyday question networks
+# Inquiry Core · Starting from everyday networks of questions
 
-**An exploration of a new learning paradigm for people and AI: open, personal, interdisciplinary, and free to cross disciplinary boundaries.**
+**Exploring a new paradigm for learning through human–AI interaction: open, personalized, multidisciplinary, and free to cross domain boundaries.**
 
-Inquiry Core is trying to propose a new **paradigm for learning infrastructure**. It starts from the concrete, complex question networks that naturally form in everyday life, and aims to build a local kernel that can run on its own and also be shared by different learning tools.
+Inquiry Core is an attempt to propose a new **paradigm for learning infrastructure**. It starts from the concrete, complex networks of questions that arise naturally in everyday life. The aim is to build a local kernel that can operate independently and be shared by different learning tools.
 
-Storing questions is only the beginning. Its purpose is to let this network keep growing and expanding into any relevant area of everyday life. The questions that come up in everyday study are concrete and often bound up with one another: a passage you cannot make sense of, a problem you still cannot solve after several attempts, something you thought you understood and later realize does not hold up. These questions lead to new ones and reconnect with questions you set aside long ago. If only questions and answers, preferences or knowledge points remain, most of how they arose and changed is lost.
+Storing questions is only the beginning. The point is to let their network grow and extend into any relevant area of everyday life. Questions that arise as we learn are often quite specific and entangled with one another: a passage you cannot make sense of, a problem you have tried several times without solving, something you thought you had worked out, only to find later that it does not hold together. Such questions lead to new ones and reconnect with others you set aside long ago.
 
-A knowledge point does not exhaust learning, understanding, or even inquiry into frontier questions. Even if every knowledge point in a field were laid out before you and you came to understand each one in turn, it would not follow that you understood that field’s way of doing research, its objects of study, or the practice of research itself. (For the distinction between an idea and a knowledge point as different objects of understanding, see the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/blob/main/README.md#what-counts-as-understanding).)
+If all we retain are question-and-answer exchanges, preferences, or individual pieces of knowledge, much of how these questions arose and changed will be lost.
 
-In everyday thinking, and in the pursuit of frontier questions, knowledge points are often encountered or summarized only afterward. By comparison, **questions are prior**.
+Individual pieces of knowledge, or “knowledge points,” do not encompass the whole of learning, understanding, or even inquiry into questions at the frontiers of research. Even if every such item in a discipline were laid out before you and you understood each one in turn, that alone would not mean you understood how research in that discipline is conducted, what it investigates, or what doing research itself involves. (For the distinction between an idea and a knowledge point as two different objects of understanding, see the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/blob/main/README.md#what-counts-as-understanding).)
 
-If a question network is treated merely as memory to be stored, the references, dependencies, relations among questions and other key connections between its records are hard to index or use directly. For this reason, I personally believe that question networks need a storage design of their own. Inquiry Core seeks to store these question networks, together with the attempts, explanations, judgments and revisions people make as they pursue them.
+In everyday thinking and in the pursuit of questions at the frontiers of research, we often encounter or summarize individual pieces of knowledge only later. **It is the questions that come first.**
 
-The kernel organizes its records around one guiding question:
+If these networks of questions are treated merely as memory, the references and dependencies between records, the relationships among questions, and other such connections are hard to index or use directly. This is why I believe they call for a storage design of their own. Inquiry Core aims to preserve these networks together with the attempts, explanations, judgments, and revisions people make in the course of pursuing them.
 
-> Who takes what to be what, in the course of which inquiry or activity, on what grounds, and how far does that judgment hold?
+The kernel organizes its records around a guiding question:
+
+> Who, in what inquiry or activity, takes what as what, on what grounds, and within what limits?
 
 [![Core 0.6.0-dev.7](https://img.shields.io/badge/core-0.6.0--dev.7-126555)](package.json)
 [![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-126555)](#quick-start)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-354b49)](LICENSE)
 
-[One explanation, several claims](#one-explanation-several-separate-claims) · [Extensibility](#where-extensibility-comes-from) · [Quick start](#quick-start) · [Local integration](#local-integration) · [Design and testing](#design-and-testing) · [License](#license)
+[Understanding and judgment](#one-explanation-distinct-acts-of-understanding-and-judgment) · [Extensibility](#where-extensibility-comes-from) · [Quick start](#quick-start) · [Local integration](#local-integration) · [Design and testing](#design-and-testing) · [License](#license)
 
-To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.3). It includes a learning mode, a learning view and the Core runtime. If you’re building a reading or teaching tool, start with the standalone example below.
+To start learning with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.3). It provides Inquiry mode and a learning view, with the Core runtime bundled. If you are developing your own reading or teaching tool, the standalone example below is a good place to start.
 
-## One explanation, several separate claims
+<a name="one-explanation-several-separate-claims"></a>
+
+## One explanation, distinct acts of understanding and judgment
 
 You reach the end of a novel with two questions: Why did the character leave? Which sentence tells us when he left? The AI quotes only the last sentence and uses it to explain both the timing and the motive.
 
 **“I see how you read it. I’ve worked out when he left. But how can you tell why he left from that sentence alone?”**
 
-Your reply actually contains several different things. If all you keep is a check mark next to “understood,” which question should the AI skip next time? Inquiry Core separates them because they concern different objects of judgment.
+Your reply involves several different things. If all we keep is a single check mark for “understood,” which of the two questions should the AI skip the next time you read the novel? Inquiry Core keeps them separate because they concern different objects.
 
-| What you said | What the judgment concerns | What can be checked separately |
+| What you said | What the response concerns | What can be checked separately |
 | --- | --- | --- |
-| I see how you read it. | Your understanding of the explanation | Both questions can be traced against the same explanation. |
-| I’ve worked out when he left. | The question you report as resolved | The question of motive remains open. |
-| From that sentence alone? | Your objection to the AI’s choice of evidence | You understood the reading and objected to using the last sentence alone as support. |
+| I see how you read it. | Your understanding of the explanation as a whole | Either question can lead back to the same explanation. |
+| I’ve worked out when he left. | Your own report that you have resolved one question | The question of motive remains open to further inquiry. |
+| From that sentence alone? | Your objection to the AI’s choice of evidence | You understood the explanation, but object to relying solely on the last sentence. |
 
-Understanding an explanation, reporting that a question has been resolved, and accepting or rejecting a choice of evidence can each hold independently and be withdrawn independently. Each has its own grounds and limited scope; none of them can be replaced by a vague overall “understood.”
+Understanding an explanation, reporting that a particular question is resolved, and endorsing or objecting to a choice of evidence are distinct. They can each hold and be withdrawn independently. Each has its own grounds and limited scope: a vague “I understand” should not stand in for all of them.
 
-The AI therefore suggests that you reread the preceding passage. Later, you withdraw your objection to the choice of evidence. Core then marks the suggestions that depend on that objection **for review**, but it neither erases your earlier understanding nor withdraws on your behalf the report that the question was resolved. Next time, the AI can still begin by asking what you now think about the character’s motives.
+On that basis, the AI suggests that you reread the preceding passage. Later, you withdraw your objection to the choice of evidence. Core marks the suggestions that depend on that objection for review, but neither erases your earlier understanding nor withdraws the report that your question about the timing has been resolved. The next time you pick up the thread, the AI can still begin by asking what you now think about the character’s motive.
 
 ## Where extensibility comes from
 
-A question network is open by nature: new disciplines, new kinds of material and new ways of teaching all bring new relations. Inquiry Core does not try to assign a place to every possible relation in advance; it fixes only the most basic rules and leaves room for later extension.
+A network of questions is open by nature: new disciplines, new materials, and new forms of teaching all bring new relationships into play. Inquiry Core does not try to prescribe every possible relationship in advance. It establishes only the fundamental rules, leaving room for further extensions.
 
-What a record does in a particular inquiry depends on how it is used in that inquiry, not on the class assigned to it beforehand. An attempt can serve as support within one explanation and become an object of doubt somewhere else. The same formula may be something you verify one day, a tool for finding a new solution the next, and an object of inquiry again later when its conditions of application are still unclear. The kernel does not lock records into fixed content categories, which is why one base can hold reading, problem solving, research and teaching alike.
+What role a record plays in a particular inquiry depends on how it is used there, rather than on any category assigned to it in advance. An attempt may serve as grounds for one explanation and become the subject of scrutiny in another. The same formula might be something you check one day, use to find a new solution the next, and return to as an object of inquiry when its conditions of application remain unclear.
 
-The protocol defines how common relations are read, such as the same question, a reframing, a reported resolution, a teaching suggestion and a synthesis, while allowing applications to add new relations with an `x.` prefix. When it encounters an extension it does not recognize, the kernel keeps the record, marks the unknown term, and still returns the rest as usual. Even if someone claims that two questions are the same, the kernel does not merge them on that basis; likewise, a public answer cannot stand in for a person’s own confirmation that they have understood.
+The core does not confine records to fixed content categories. This is what allows the same underlying infrastructure to accommodate reading, problem solving, research, and teaching.
 
-Inquiry already runs its live learning library on Core. Core is also designed to serve as a base for other learning and research tools, so that Inquiry, Second Reader and Atlas do not each have to invent their own way of recording questions, grounds and judgments. Several processes can connect to the same local library at once, and permissions, identifiers, receipts and the review triggered by dependency changes are governed by the same rules.
+The protocol specifies how common relations are interpreted, including two formulations of the same question, reframing a question, reports of resolution, teaching suggestions, and syntheses. Applications may also define their own relation terms with an `x.` prefix. If the core encounters an unfamiliar extension term, it preserves the record as-is, marks the term as unrecognized, and continues to return the other records as usual.
 
-The same rules can also be used beyond individual study. A public question bank in a field can be catalogued with Core, for example: each formulation keeps its own sources, different explanations carry their own authors, and claims of sameness, objections and revisions can all be checked. The [small academic question-bank trial](docs/规模复审与问题库试验.md) tests this use with 100 synthetic documents and 1,000 question formulations.
+Even if someone asserts that two formulations ask the same question, the core does not automatically merge the records. Likewise, a publicly available answer cannot substitute for an individual’s own confirmation that they have understood.
 
-It should be noted that the present implementation is still limited to a trusted single machine and one learner per space. Exchange between libraries, collaborative maintenance with independent authorship, and public distribution are not yet implemented.
+The Inquiry plugin already uses Core for its live learning library. Core is also designed for other learning and research tools, so that Inquiry, Second Reader, and Atlas do not each need to devise a separate way of recording questions, grounds, and judgments. Multiple processes can connect to the same local library at once; permissions, identifiers, receipts, and review triggered by dependency changes are governed by the same rules.
+
+Those rules can also be used beyond individual learning. For example, Core can catalogue a public repository of research questions in a particular field: each formulation retains its source, individual explanations are attributed to their authors, and assertions of question equivalence, objections, and revisions can all be checked. The [small academic question-bank trial](docs/规模复审与问题库试验.md) tested this use with 100 synthetic documents and 1,000 question formulations.
+
+The current implementation is limited to a trusted single machine and one learner per space. Exchange between libraries, collaborative maintenance with independent authorship, and public distribution are not yet implemented.
 
 ## Quick start
 
