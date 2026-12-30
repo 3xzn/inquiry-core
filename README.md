@@ -16,7 +16,7 @@ Inquiry Core is the local database behind [Inquiry](https://github.com/3xzn/dsh-
 
 [One explanation, two questions](#one-explanation-two-questions) · [Quick start](#quick-start) · [Local integration](#local-integration) · [Design and testing](#design-and-testing) · [License](#license)
 
-To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.2). It includes a learning mode, a learning view and the Core runtime. If you’re building a reading or teaching tool, try the standalone example below.
+To study with AI, install the [Inquiry plugin](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.3). It includes a learning mode, a learning view and the Core runtime. If you’re building a reading or teaching tool, try the standalone example below.
 
 ## One explanation, two questions
 
@@ -118,7 +118,7 @@ The trusted host verifies the caller’s identity, calls `issue` to grant specif
 
 ### Existing Inquiry plugin libraries
 
-Inquiry 2.0.2 uses `inquiry-core/compat/live`. New plugin libraries use **SQLite schema v7**. Learning records follow [protocol 0.6](design/协议.md). The schema and protocol evolve independently.
+Inquiry 2.0.2 and later use `inquiry-core/compat/live`. New plugin libraries use **SQLite schema v7**. Learning records follow [protocol 0.6](design/协议.md). The schema and protocol evolve independently.
 
 **Do not use the standalone example to open or upgrade a plugin library.** The plugin leaves v6 libraries untouched at startup. Make a backup, then follow the [migration and recovery guide](https://github.com/3xzn/dsh-inquiry/blob/main/docs/CORE.md) to migrate and verify an offline copy. Preserve any new writes to v7 before rolling back.
 
